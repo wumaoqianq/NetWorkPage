@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, ClockCounterClockwise, Database, FolderSimple, GearSix, Moon, Palette, PuzzlePiece, ShareNetwork, Sun, Tag } from '@phosphor-icons/react';
+import { Bell, Check, ClockCounterClockwise, Database, FolderSimple, GearSix, Moon, Palette, PuzzlePiece, ShareNetwork, Sparkle, Sun, Tag } from '@phosphor-icons/react';
 import { THEMES } from '../useTheme.js';
 
 const tools = [
@@ -27,7 +27,16 @@ export function WorkspaceActions({ demo = false, admin, active = '', unreadNotif
   }, [openMenu]);
   const item = (id, label) => <button type="button" onClick={() => { setOpenMenu(''); trigger.current?.focus(); onSelect(id); }}>{label}</button>;
   const settingsActive = openMenu === 'settings' || ['account', 'admin', 'updates'].includes(active);
-  const ThemeIcon = theme === 'dark' ? Moon : theme === 'teal' ? Palette : Sun;
+  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : theme === 'teal' ? Palette : Sparkle;
+  const classicThemes = THEMES.filter(t => t.group === 'classic');
+  const coolThemes = THEMES.filter(t => t.group === 'cool');
+  const renderThemeBtn = t => (
+    <button key={t.id} type="button" className={theme === t.id ? 'selected' : ''} onClick={() => { onThemeChange?.(t.id); setOpenMenu(''); }}>
+      <span className={`theme-swatch swatch-${t.id}`} />
+      <span className="theme-option-copy"><strong>{t.label}</strong><small>{t.desc}</small></span>
+      {theme === t.id && <Check size={14} weight="bold" className="theme-check" />}
+    </button>
+  );
   return <div className="workspace-actions" ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(''); }}>
     {tools.filter(([, , , , allowDemo]) => !demo || allowDemo).map(([id, shortLabel, label, Icon]) => (
       <button key={id} type="button" className={`topbar-tool-button ${active === id ? 'active' : ''}`} title={label} aria-label={label} aria-pressed={active === id} onClick={() => { setOpenMenu(''); onSelect(id); }}>
@@ -40,12 +49,8 @@ export function WorkspaceActions({ demo = false, admin, active = '', unreadNotif
         <ThemeIcon size={17} /><span>主题</span>
       </button>
       {openMenu === 'theme' && <div className="workspace-menu-panel theme-menu-panel">
-        <div className="workspace-menu-group"><span>界面风格</span>
-          {THEMES.map(t => <button key={t.id} type="button" className={theme === t.id ? 'selected' : ''} onClick={() => { onThemeChange?.(t.id); setOpenMenu(''); }}>
-            <span className={`theme-swatch swatch-${t.id}`} />
-            <span><strong>{t.label}</strong><small>{t.desc}</small></span>
-          </button>)}
-        </div>
+        <div className="workspace-menu-group"><span>经典主题</span><div className="theme-grid">{classicThemes.map(renderThemeBtn)}</div></div>
+        <div className="workspace-menu-group"><span>炫酷主题</span><div className="theme-grid">{coolThemes.map(renderThemeBtn)}</div></div>
       </div>}
     </div>
     <div className="workspace-menu">

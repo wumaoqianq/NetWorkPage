@@ -1,5 +1,7 @@
 /* ==========================================================================
-   现代高审美设计系统 & 三套自由切换主题（极简雾白 / 星曜深空 / 青岚雅致）
+   现代高审美设计系统 & 九套自由切换主题
+   经典：极简雾白 / 星曜深空 / 青岚雅致
+   炫酷：赛博霓虹 / 北极极光 / 落日流金 / 黑客终端 / 樱雪琉璃 / 黑金奢曜
    ========================================================================== */
 
 :root,
@@ -109,6 +111,239 @@
   --backdrop: rgba(15, 33, 30, 0.36);
   --hero-glow: radial-gradient(900px 320px at 18% -8%, rgba(13, 116, 104, 0.08), transparent 65%);
   color-scheme: light;
+}
+
+/* 炫酷主题 1：赛博霓虹 (Cyberpunk Neon) */
+:root[data-theme='cyber'] {
+  --bg: #070713;
+  --surface: rgba(16, 15, 36, 0.86);
+  --surface-subtle: rgba(23, 21, 50, 0.9);
+  --surface-hover: rgba(34, 29, 72, 0.94);
+  --sidebar: rgba(11, 10, 26, 0.92);
+  --topbar-bg: rgba(9, 8, 22, 0.8);
+  --ink: #f8f5ff;
+  --ink-secondary: #d4cdf0;
+  --muted: #938bb8;
+  --line: rgba(0, 240, 255, 0.14);
+  --line-strong: rgba(255, 46, 147, 0.34);
+  --green: #00f0ff;
+  --green-dark: #8cf9ff;
+  --green-soft: rgba(0, 240, 255, 0.13);
+  --green-line: rgba(0, 240, 255, 0.36);
+  --accent-solid: #ff2e93;
+  --accent-hover: #ff1482;
+  --accent-ink: #ffffff;
+  --danger: #ff5c7c;
+  --danger-soft: rgba(255, 64, 108, 0.16);
+  --danger-line: rgba(255, 92, 124, 0.36);
+  --success: #22f5b8;
+  --success-soft: rgba(34, 245, 184, 0.14);
+  --success-line: rgba(34, 245, 184, 0.34);
+  --warm: #ffbe3b;
+  --warm-soft: rgba(255, 190, 59, 0.14);
+  --warm-line: rgba(255, 190, 59, 0.34);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 240, 255, 0.18);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.6), 0 0 22px rgba(255, 46, 147, 0.16);
+  --shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.78), 0 0 36px rgba(0, 240, 255, 0.16);
+  --backdrop: rgba(4, 3, 12, 0.76);
+  --hero-glow:
+    radial-gradient(760px 340px at 14% -6%, rgba(255, 46, 147, 0.22), transparent 65%),
+    radial-gradient(680px 320px at 86% 6%, rgba(0, 240, 255, 0.18), transparent 62%);
+  color-scheme: dark;
+}
+
+/* 炫酷主题 2：北极极光 (Aurora Glass) */
+:root[data-theme='aurora'] {
+  --bg: #050d16;
+  --surface: rgba(11, 24, 38, 0.82);
+  --surface-subtle: rgba(16, 33, 52, 0.88);
+  --surface-hover: rgba(24, 46, 70, 0.92);
+  --sidebar: rgba(7, 17, 28, 0.9);
+  --topbar-bg: rgba(5, 14, 24, 0.78);
+  --ink: #eefcf9;
+  --ink-secondary: #bfd8e4;
+  --muted: #7fa2b8;
+  --line: rgba(56, 189, 248, 0.14);
+  --line-strong: rgba(52, 211, 153, 0.3);
+  --green: #34d399;
+  --green-dark: #a7f3d0;
+  --green-soft: rgba(16, 185, 129, 0.16);
+  --green-line: rgba(52, 211, 153, 0.34);
+  --accent-solid: #10b981;
+  --accent-hover: #059669;
+  --accent-ink: #ffffff;
+  --danger: #fb7185;
+  --danger-soft: rgba(244, 63, 94, 0.15);
+  --danger-line: rgba(251, 113, 133, 0.34);
+  --success: #34d399;
+  --success-soft: rgba(16, 185, 129, 0.16);
+  --success-line: rgba(52, 211, 153, 0.34);
+  --warm: #38bdf8;
+  --warm-soft: rgba(56, 189, 248, 0.15);
+  --warm-line: rgba(56, 189, 248, 0.34);
+  --shadow-sm: 0 2px 12px rgba(0, 8, 18, 0.4);
+  --shadow-md: 0 14px 36px rgba(0, 8, 18, 0.56), 0 0 24px rgba(16, 185, 129, 0.12);
+  --shadow-lg: 0 30px 84px rgba(0, 8, 18, 0.75);
+  --backdrop: rgba(2, 9, 17, 0.74);
+  --hero-glow:
+    radial-gradient(840px 360px at 18% -10%, rgba(16, 185, 129, 0.24), transparent 66%),
+    radial-gradient(740px 340px at 78% -4%, rgba(56, 189, 248, 0.2), transparent 64%),
+    radial-gradient(620px 300px at 52% 16%, rgba(129, 140, 248, 0.14), transparent 65%);
+  color-scheme: dark;
+}
+
+/* 炫酷主题 3：落日流金 (Sunset Velvet) */
+:root[data-theme='sunset'] {
+  --bg: #130c0b;
+  --surface: rgba(31, 20, 19, 0.88);
+  --surface-subtle: rgba(41, 26, 24, 0.92);
+  --surface-hover: rgba(56, 35, 32, 0.95);
+  --sidebar: rgba(22, 14, 13, 0.94);
+  --topbar-bg: rgba(19, 12, 11, 0.82);
+  --ink: #fff5ee;
+  --ink-secondary: #e5c6ba;
+  --muted: #b08a7e;
+  --line: rgba(251, 146, 60, 0.15);
+  --line-strong: rgba(251, 146, 60, 0.32);
+  --green: #fb923c;
+  --green-dark: #fed7aa;
+  --green-soft: rgba(249, 115, 22, 0.16);
+  --green-line: rgba(251, 146, 60, 0.36);
+  --accent-solid: #f97316;
+  --accent-hover: #ea580c;
+  --accent-ink: #ffffff;
+  --danger: #fb7185;
+  --danger-soft: rgba(244, 63, 94, 0.16);
+  --danger-line: rgba(251, 113, 133, 0.35);
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.14);
+  --success-line: rgba(74, 222, 128, 0.32);
+  --warm: #facc15;
+  --warm-soft: rgba(250, 204, 21, 0.14);
+  --warm-line: rgba(250, 204, 21, 0.34);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.42);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.56), 0 0 22px rgba(249, 115, 22, 0.14);
+  --shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.74);
+  --backdrop: rgba(12, 6, 5, 0.74);
+  --hero-glow:
+    radial-gradient(860px 360px at 18% -10%, rgba(249, 115, 22, 0.25), transparent 65%),
+    radial-gradient(700px 320px at 84% 4%, rgba(236, 72, 153, 0.19), transparent 64%);
+  color-scheme: dark;
+}
+
+/* 炫酷主题 4：黑客终端 (Matrix Console) */
+:root[data-theme='matrix'] {
+  --bg: #040906;
+  --surface: #08120c;
+  --surface-subtle: #0c1a11;
+  --surface-hover: #112418;
+  --sidebar: #060e09;
+  --topbar-bg: rgba(4, 9, 6, 0.86);
+  --ink: #dcfce7;
+  --ink-secondary: #86efac;
+  --muted: #4d9a6a;
+  --line: rgba(0, 230, 118, 0.16);
+  --line-strong: rgba(0, 230, 118, 0.36);
+  --green: #00e676;
+  --green-dark: #69f0ae;
+  --green-soft: rgba(0, 230, 118, 0.14);
+  --green-line: rgba(0, 230, 118, 0.38);
+  --accent-solid: #00e676;
+  --accent-hover: #00c864;
+  --accent-ink: #031209;
+  --danger: #ff5252;
+  --danger-soft: rgba(255, 82, 82, 0.14);
+  --danger-line: rgba(255, 82, 82, 0.36);
+  --success: #00e676;
+  --success-soft: rgba(0, 230, 118, 0.14);
+  --success-line: rgba(0, 230, 118, 0.36);
+  --warm: #c6ff00;
+  --warm-soft: rgba(198, 255, 0, 0.12);
+  --warm-line: rgba(198, 255, 0, 0.34);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.68), 0 0 18px rgba(0, 230, 118, 0.14);
+  --shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.82), 0 0 28px rgba(0, 230, 118, 0.16);
+  --backdrop: rgba(1, 5, 3, 0.8);
+  --hero-glow: radial-gradient(880px 340px at 20% -8%, rgba(0, 230, 118, 0.18), transparent 66%);
+  color-scheme: dark;
+}
+
+/* 炫酷主题 5：樱雪琉璃 (Sakura Crystal) */
+:root[data-theme='sakura'] {
+  --bg: #fff5f9;
+  --surface: rgba(255, 255, 255, 0.84);
+  --surface-subtle: rgba(255, 245, 250, 0.9);
+  --surface-hover: rgba(253, 232, 243, 0.82);
+  --sidebar: rgba(255, 250, 253, 0.9);
+  --topbar-bg: rgba(255, 248, 252, 0.8);
+  --ink: #2a1222;
+  --ink-secondary: #5e334d;
+  --muted: #93647f;
+  --line: rgba(236, 72, 153, 0.16);
+  --line-strong: rgba(236, 72, 153, 0.3);
+  --green: #db2777;
+  --green-dark: #9d174d;
+  --green-soft: rgba(236, 72, 153, 0.12);
+  --green-line: rgba(236, 72, 153, 0.32);
+  --accent-solid: #db2777;
+  --accent-hover: #be185d;
+  --accent-ink: #ffffff;
+  --danger: #e11d48;
+  --danger-soft: #fff1f2;
+  --danger-line: #fecdd3;
+  --success: #0d9488;
+  --success-soft: #f0fdfa;
+  --success-line: #99f6e4;
+  --warm: #9333ea;
+  --warm-soft: rgba(147, 51, 234, 0.1);
+  --warm-line: rgba(147, 51, 234, 0.28);
+  --shadow-sm: 0 2px 8px rgba(157, 23, 77, 0.06);
+  --shadow-md: 0 12px 30px rgba(157, 23, 77, 0.1);
+  --shadow-lg: 0 26px 68px rgba(157, 23, 77, 0.18);
+  --backdrop: rgba(42, 18, 34, 0.32);
+  --hero-glow:
+    radial-gradient(820px 340px at 14% -8%, rgba(244, 114, 182, 0.24), transparent 64%),
+    radial-gradient(720px 320px at 86% 6%, rgba(168, 85, 247, 0.16), transparent 62%);
+  color-scheme: light;
+}
+
+/* 炫酷主题 6：黑金奢曜 (Obsidian Gold) */
+:root[data-theme='obsidian'] {
+  --bg: #08080a;
+  --surface: #121216;
+  --surface-subtle: #18181e;
+  --surface-hover: #212028;
+  --sidebar: #0d0d10;
+  --topbar-bg: rgba(8, 8, 10, 0.84);
+  --ink: #faf6eb;
+  --ink-secondary: #d7cfb8;
+  --muted: #988f79;
+  --line: rgba(229, 190, 83, 0.15);
+  --line-strong: rgba(229, 190, 83, 0.34);
+  --green: #e5be53;
+  --green-dark: #f7de94;
+  --green-soft: rgba(229, 190, 83, 0.14);
+  --green-line: rgba(229, 190, 83, 0.36);
+  --accent-solid: #e5be53;
+  --accent-hover: #d4aa38;
+  --accent-ink: #141006;
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.15);
+  --danger-line: rgba(248, 113, 113, 0.32);
+  --success: #34d399;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --success-line: rgba(52, 211, 153, 0.3);
+  --warm: #f59e0b;
+  --warm-soft: rgba(245, 158, 11, 0.15);
+  --warm-line: rgba(245, 158, 11, 0.34);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.65), 0 0 20px rgba(229, 190, 83, 0.1);
+  --shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.8);
+  --backdrop: rgba(3, 3, 5, 0.78);
+  --hero-glow:
+    radial-gradient(840px 340px at 20% -10%, rgba(229, 190, 83, 0.16), transparent 66%),
+    radial-gradient(640px 280px at 84% 4%, rgba(180, 130, 40, 0.11), transparent 64%);
+  color-scheme: dark;
 }
 
 /* 基础与排版重塑 */
@@ -260,25 +495,51 @@ body {
   background: var(--surface-hover);
   color: var(--ink);
 }
-.theme-menu-panel { width: 240px; }
-.theme-menu-panel .workspace-menu-group > button {
+.theme-menu-panel { width: min(440px, calc(100vw - 24px)); max-height: 78dvh; overflow-y: auto; padding: 10px; }
+.theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 2px; }
+.theme-grid > button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
-.theme-menu-panel strong { display: block; font-size: 13px; color: var(--ink); }
-.theme-menu-panel small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.theme-grid > button:hover {
+  border-color: var(--green-line);
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+}
+.theme-grid > button.selected {
+  border-color: var(--green);
+  background: var(--green-soft);
+  box-shadow: 0 0 0 1px var(--green-line);
+}
+.theme-option-copy { flex: 1; min-width: 0; }
+.theme-option-copy strong { display: block; font-size: 12.5px; color: var(--ink); font-weight: 600; }
+.theme-option-copy small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-check { color: var(--green); flex-shrink: 0; }
 .theme-swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
   flex-shrink: 0;
   border: 1px solid var(--line-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .swatch-light { background: linear-gradient(135deg, #ffffff 48%, #4f46e5 48%); }
 .swatch-dark { background: linear-gradient(135deg, #11141c 48%, #818cf8 48%); }
 .swatch-teal { background: linear-gradient(135deg, #f4f7f6 48%, #0d7468 48%); }
+.swatch-cyber { background: linear-gradient(135deg, #09081b 32%, #ff2e93 66%, #00f0ff 100%); }
+.swatch-aurora { background: linear-gradient(135deg, #06101a 25%, #10b981 62%, #38bdf8 100%); }
+.swatch-sunset { background: linear-gradient(135deg, #160e0c 28%, #f97316 66%, #ec4899 100%); }
+.swatch-matrix { background: linear-gradient(135deg, #050a07 46%, #00e676 100%); }
+.swatch-sakura { background: linear-gradient(135deg, #fff5f9 36%, #f472b6 70%, #a855f7 100%); }
+.swatch-obsidian { background: linear-gradient(135deg, #0a0a0c 44%, #e5be53 100%); }
+@media (max-width: 520px) { .theme-grid { grid-template-columns: 1fr; } }
 
 /* 主工作区背景与头部 */
 .workspace {
@@ -392,8 +653,8 @@ body {
   color: var(--muted);
 }
 .filter-chips > button.selected .chip-count {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--accent-ink) 18%, transparent);
+  color: var(--accent-ink);
 }
 .view-toggle {
   background: var(--surface);
@@ -918,6 +1179,137 @@ body {
 .notification-top small { font-size: 11px; color: var(--muted); margin-left: auto; }
 .notification-body p { margin-top: 5px; font-size: 12.5px; color: var(--ink-secondary); line-height: 1.65; }
 .notification-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* ==========================================================================
+   炫酷主题专属视觉特效（霓虹网格 / 极光毛玻璃 / 流金渐变 / 终端纹理 / 琉璃质感 / 奢曜拉丝金）
+   ========================================================================== */
+
+/* 赛博霓虹：微网格背景 + 霓虹渐变主按钮 + 青粉辉光悬停 */
+:root[data-theme='cyber'] .workspace {
+  background:
+    var(--hero-glow),
+    linear-gradient(rgba(0, 240, 255, 0.035) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(255, 46, 147, 0.035) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--bg);
+}
+:root[data-theme='cyber'] .site-card,
+:root[data-theme='cyber'] .collection-card,
+:root[data-theme='cyber'] .mailbox-list-pane,
+:root[data-theme='cyber'] .mailbox-reader-pane,
+:root[data-theme='cyber'] .social-card {
+  backdrop-filter: blur(12px);
+}
+:root[data-theme='cyber'] .primary-button,
+:root[data-theme='cyber'] .filter-chips > button.selected {
+  background: linear-gradient(135deg, #ff2e93 0%, #9333ea 100%);
+  border-color: rgba(255, 92, 174, 0.65);
+  box-shadow: 0 4px 18px rgba(255, 46, 147, 0.34);
+}
+:root[data-theme='cyber'] .primary-button:hover,
+:root[data-theme='cyber'] .filter-chips > button.selected:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 6px 24px rgba(255, 46, 147, 0.45);
+}
+:root[data-theme='cyber'] .site-card:hover {
+  border-color: rgba(0, 240, 255, 0.55);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.58), 0 0 22px rgba(0, 240, 255, 0.2);
+}
+
+/* 北极极光：通透毛玻璃卡片 + 翡翠天青流光按钮 */
+:root[data-theme='aurora'] .site-card,
+:root[data-theme='aurora'] .collection-card,
+:root[data-theme='aurora'] .organize-shortcuts > div,
+:root[data-theme='aurora'] .mailbox-list-pane,
+:root[data-theme='aurora'] .mailbox-reader-pane,
+:root[data-theme='aurora'] .social-card,
+:root[data-theme='aurora'] .sidebar {
+  backdrop-filter: blur(14px);
+}
+:root[data-theme='aurora'] .primary-button,
+:root[data-theme='aurora'] .filter-chips > button.selected {
+  background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.32);
+}
+:root[data-theme='aurora'] .site-card:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 14px 36px rgba(0, 8, 18, 0.56), 0 0 24px rgba(52, 211, 153, 0.18);
+}
+
+/* 落日流金：珊瑚琥珀到晚霞玫红渐变 */
+:root[data-theme='sunset'] .primary-button,
+:root[data-theme='sunset'] .filter-chips > button.selected {
+  background: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
+  border-color: rgba(251, 146, 60, 0.55);
+  box-shadow: 0 4px 18px rgba(249, 115, 22, 0.34);
+}
+:root[data-theme='sunset'] .site-card:hover {
+  border-color: rgba(251, 146, 60, 0.52);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 22px rgba(249, 115, 22, 0.2);
+}
+
+/* 黑客终端：精密点阵网格 + 等宽极客排版 + 荧光绿描边 */
+:root[data-theme='matrix'] .workspace {
+  background:
+    var(--hero-glow),
+    radial-gradient(rgba(0, 230, 118, 0.08) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--bg);
+}
+:root[data-theme='matrix'] .workspace-heading h1,
+:root[data-theme='matrix'] .brand,
+:root[data-theme='matrix'] .chip-count,
+:root[data-theme='matrix'] .count-badge,
+:root[data-theme='matrix'] .site-address {
+  font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme='matrix'] .primary-button,
+:root[data-theme='matrix'] .filter-chips > button.selected {
+  box-shadow: 0 0 16px rgba(0, 230, 118, 0.32);
+}
+:root[data-theme='matrix'] .site-card:hover {
+  border-color: rgba(0, 230, 118, 0.62);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.66), 0 0 18px rgba(0, 230, 118, 0.18);
+}
+
+/* 樱雪琉璃：水彩粉紫背景 + 通透白玉琉璃卡 + 樱粉兰紫按钮 */
+:root[data-theme='sakura'] .site-card,
+:root[data-theme='sakura'] .collection-card,
+:root[data-theme='sakura'] .organize-shortcuts > div,
+:root[data-theme='sakura'] .mailbox-list-pane,
+:root[data-theme='sakura'] .mailbox-reader-pane,
+:root[data-theme='sakura'] .social-card,
+:root[data-theme='sakura'] .sidebar {
+  backdrop-filter: blur(14px);
+}
+:root[data-theme='sakura'] .primary-button,
+:root[data-theme='sakura'] .filter-chips > button.selected {
+  background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+  border-color: rgba(236, 72, 153, 0.45);
+  box-shadow: 0 4px 16px rgba(236, 72, 153, 0.28);
+}
+:root[data-theme='sakura'] .site-card:hover {
+  border-color: rgba(236, 72, 153, 0.48);
+  box-shadow: 0 12px 30px rgba(157, 23, 77, 0.13);
+}
+
+/* 黑金奢曜：拉丝香槟金主按钮 + 曜石微金高光边框 */
+:root[data-theme='obsidian'] .primary-button,
+:root[data-theme='obsidian'] .filter-chips > button.selected {
+  background: linear-gradient(135deg, #f3d57a 0%, #c89b2b 100%);
+  border-color: rgba(243, 213, 122, 0.72);
+  color: #141006;
+  font-weight: 600;
+  box-shadow: 0 4px 18px rgba(229, 190, 83, 0.26);
+}
+:root[data-theme='obsidian'] .primary-button:hover,
+:root[data-theme='obsidian'] .filter-chips > button.selected:hover {
+  filter: brightness(1.06);
+  color: #141006;
+}
+:root[data-theme='obsidian'] .site-card:hover {
+  border-color: rgba(229, 190, 83, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), 0 0 20px rgba(229, 190, 83, 0.14);
+}
 
 /* 响应式 */
 @media (max-width: 1120px) {
