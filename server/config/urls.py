@@ -1,5 +1,5 @@
 from django.urls import path, re_path, include
-from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates
+from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social
 from workspace.frontend import frontend
 from workspace.downloads import extension_zip
 from workspace.native_bookmarks import import_batch
@@ -33,6 +33,18 @@ urlpatterns = [
     path('api/sites/<str:pk>/icon/upload', icons.upload_local),
     path('api/sites/<str:pk>/icon', icons.image),
     path('api/visits', library.visits),
+    path('api/friends', social.friends_list),
+    path('api/friends/requests', social.friend_request_create),
+    path('api/friends/requests/<str:pk>/respond', social.friend_request_respond),
+    path('api/friends/<int:user_id>', social.friend_remove),
+    path('api/blocks', social.blocks),
+    path('api/blocks/<int:user_id>', social.block_remove),
+    path('api/mail', social.mail_box),
+    path('api/mail/<str:pk>', social.mail_detail),
+    path('api/mail/<str:pk>/accept', social.mail_accept),
+    path('api/notifications', social.notifications_feed),
+    path('api/notifications/read-all', social.notifications_read_all),
+    path('api/notifications/<str:pk>', social.notification_detail),
     path('api/collections', organization.collections),
     path('api/collections/<str:pk>', organization.collections),
     path('api/categories', organization.categories),
@@ -55,6 +67,8 @@ urlpatterns = [
     path('api/extension/options', extension_info.options),
     path('api/extension/release', extension_info.release),
     path('api/update/status', updates.status),
+    path('api/update/check', updates.check),
+    path('api/update/request', updates.request_update),
     path('api/extension/bookmarks/import', import_batch),
     re_path(r'^(?P<path>.*)$', frontend),
 ]

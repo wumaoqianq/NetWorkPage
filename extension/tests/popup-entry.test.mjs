@@ -165,8 +165,59 @@ test('compressPendingRaw：worker 不支持压缩时不丢文字也不无限重�
   assert.equal(rec.phase, 'local_saved');
 });
 
+test('文字先入库时，迟到的截图经过压缩后仍可上传', async () => {
+  const store = createMemoryOutboxStore();
+  const paths = [];
+  const outbox = createOutbox({ store, readConnection: async () => conn, now: () => 1000,
+    request: async path => {
+      paths.push(path);
+      return path.endsWith('/preview') ? { status: 'complete' }
+        : { site: { id: 'site-preview', version: 1 }, canAttachPreview: true };
+    } });
+  await outbox.openDraft({ draftId: DRAFT, target: { url: tab.url, title: '页面' }, connection: conn,
+    rawPreview: 'data:image/png;base64,AAAA' });
+  await outbox.submitDraft({ draftId: DRAFT, form: {}, connection: conn });
+  await outbox.flush(conn);
+  assert.equal((await outbox.record(DRAFT)).receipt.siteId, 'site-preview');
+  await outbox.compressPendingRaw(async () => ({ dataUrl: 'data:image/webp;base64,CCCC', bytes: 3 }));
+  await outbox.flush(conn);
+  assert.equal((await outbox.record(DRAFT)).preview.state, 'uploaded');
+  assert.deepEqual(paths, ['/api/extension/v2/captures', `/api/extension/v3/captures/${DRAFT}/preview`]);
+});
+
 test('checkTarget 仍拒绝隐身/edge:// 页面', () => {
   assert.equal(checkTarget(tab), null);
   assert.equal(checkTarget({ ...tab, incognito: true }), 'incognito');
   assert.equal(checkTarget({ ...tab, url: 'edge://extensions/' }), 'unsupported-url');
+});
+
+test('popup.html 在主表单顶层明确区分网站分类（单选）与加入工作集（多选）', () => {
+  const html = readFileSync(root + 'popup.html', 'utf8');
+  const categoryIdx = html.indexOf('id="category"');
+  const collectionsIdx = html.indexOf('id="capture-collections"');
+  const detailsIdx = html.indexOf('<details class="capture-more">');
+  assert.ok(categoryIdx > 0 && collectionsIdx > 0 && detailsIdx > 0);
+  assert.ok(categoryIdx < detailsIdx, '网站分类应在主表单顶层可见');
+  assert.ok(collectionsIdx < detailsIdx, '加入工作集应在主表单顶层可见，不折叠在更多选项里');
+  assert.match(html, /网站分类/);
+  assert.match(html, /加入工作集/);
+});
+
+test('submitDraft 将 category、collectionIds、kind(我的部署)、aliases、endpointLabel 与 accounts 独立保存', async () => {
+  const store = createMemoryOutboxStore();
+  const outbox = createOutbox({ store, request: async () => ({}), readConnection: async () => conn,
+    writeConnection: async () => {}, now: () => 1000, workerId: 'w' });
+  await outbox.openDraft({ draftId: DRAFT, target: { url: tab.url, tabId: 41 }, connection: conn });
+  const rec = await outbox.submitDraft({ draftId: DRAFT,
+    form: { title: '自建面板', category: '开发工具', collectionIds: ['col-1', 'col-2', 'col-1'],
+      kind: 'selfhosted', aliases: ['面板', '内网台'], endpointLabel: '管理入口',
+      homepageUrl: 'https://site.example/', accounts: [{ label: '管理员', username: 'admin', method: '用户名密码', notes: '' }] },
+    connection: conn });
+  assert.equal(rec.payload.category, '开发工具');
+  assert.deepEqual(rec.payload.collectionIds, ['col-1', 'col-2']);
+  assert.equal(rec.payload.kind, 'selfhosted');
+  assert.deepEqual(rec.payload.aliases, ['面板', '内网台']);
+  assert.equal(rec.payload.endpointLabel, '管理入口');
+  assert.equal(rec.payload.homepageUrl, 'https://site.example/');
+  assert.equal(rec.payload.accounts.length, 1);
 });

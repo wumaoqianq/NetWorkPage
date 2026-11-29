@@ -4,6 +4,21 @@ const short = (value, limit = 2000) => clean(value).slice(0, limit);
 /** 排序只在展示层进行：置顶优先为默认值，不改写服务端顺序或数据。 */
 export function sortSites(sites, sort = 'pinned') {
   const list = [...sites];
+  const visitsOf = site => Number(site.stats?.visitCount || 0);
+  const freqOf = site => Number(site.stats?.visitFrequency || 0);
+  const lastVisitOf = site => String(site.stats?.lastVisitedAt || '');
+  if (sort === 'frequency') {
+    return list.sort((a, b) => (freqOf(b) - freqOf(a)) || (visitsOf(b) - visitsOf(a))
+      || lastVisitOf(b).localeCompare(lastVisitOf(a)) || String(a.id).localeCompare(String(b.id)));
+  }
+  if (sort === 'visits') {
+    return list.sort((a, b) => (visitsOf(b) - visitsOf(a)) || (freqOf(b) - freqOf(a))
+      || lastVisitOf(b).localeCompare(lastVisitOf(a)) || String(a.id).localeCompare(String(b.id)));
+  }
+  if (sort === 'lastVisited') {
+    return list.sort((a, b) => lastVisitOf(b).localeCompare(lastVisitOf(a))
+      || (visitsOf(b) - visitsOf(a)) || String(a.id).localeCompare(String(b.id)));
+  }
   if (sort === 'recent') {
     return list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
       || String(a.id).localeCompare(String(b.id)));

@@ -22,12 +22,14 @@
     </section>
     <form id="capture-form">
       <section class="card">
-        <label for="category">分类（工作台自定义分类）</label>
+        <label for="category">网站分类（单选 · 归属类型）</label>
         <select id="category"><option value="">未分类</option></select>
-        <p id="options-hint" class="hint">正在读取当前账号分类…</p>
+        <fieldset><legend>加入工作集（可多选 · 跨分类组合）</legend><div id="capture-collections" class="collection-options"></div></fieldset>
+        <p id="options-hint" class="hint">正在读取当前账号分类与工作集…</p>
         <label for="notes">我的备注 <span id="notes-count" class="character-count">0/2000</span></label>
         <textarea id="notes" rows="4" maxlength="2000" placeholder="给自己的备注，仅当前账号可见"></textarea>
-        <label class="check"><input type="checkbox" id="later"> 稍后整理（放入收件箱，不直接进网站库）</label>
+        <label class="check"><input type="checkbox" id="selfhosted"> 收入「我的部署」（自己部署的服务）</label>
+        <label class="check"><input type="checkbox" id="pinned"> 置顶优先显示</label>
         <label class="check"><input type="checkbox" id="no-auto-icon"> 不要自动补齐网站图标（缺图时保留字母占位，由我以后手动处理）</label>
         <p class="hint">名称、简介自动取得；截图/图标在打开本页前已固定目标并先存本地，素材失败不阻塞文字收藏。缺图时工作台会在后台尝试从网站公开图标补齐，不影响这次收藏。</p>
       </section>

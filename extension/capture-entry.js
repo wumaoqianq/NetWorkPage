@@ -28,18 +28,18 @@ export function createCaptureEntry({ getConnection, tabsGet, captureVisibleTab, 
     const target = { url: tab.url || '', title: tab.title || tab.url || '',
       description: '', descriptionSource: 'manual', scope: '公网',
       tabId: tab.id, windowId: tab.windowId, capturedAt: now(), unsupportedReason: reason || '' };
+    if (!reason) target.scope = inferScope(tab.url);
     let rawPreview = null, icon = null, meta = null;
     if (!reason) {
       // 采集前复核：tab 仍是点击时的那一页，且仍属于调用窗口。
       let before = null;
       try { before = await tabsGet(tab.id); } catch { /* 目标不可读 */ }
-      if (before && before.url === tab.url && before.windowId === tab.windowId) {
+      if (before && before.active !== false && before.url === tab.url && before.windowId === tab.windowId) {
         try { meta = await readMetadata(tab.id); } catch { /* 元数据失败不阻塞文字 */ }
         if (meta) {
           target.title = meta.title || target.title;
           target.description = cleanDescription(meta.description);
           target.descriptionSource = meta.description ? 'page_meta' : 'manual';
-          target.scope = inferScope(tab.url);
         }
         try {
           const shot = await captureVisibleTab(tab.windowId, { format: 'png' });
@@ -52,7 +52,7 @@ export function createCaptureEntry({ getConnection, tabsGet, captureVisibleTab, 
         // 采集后复核：来源页导航则丢弃截图，绝不把新页面冒充旧页面。
         let after = null;
         try { after = await tabsGet(tab.id); } catch { /* 页面关闭 */ }
-        if (after && after.url !== tab.url) rawPreview = null;
+        if (after && (after.url !== tab.url || after.windowId !== tab.windowId || after.active === false)) rawPreview = null;
         if (!after) rawPreview = null;
       }
     }
@@ -90,7 +90,7 @@ export function createCaptureEntry({ getConnection, tabsGet, captureVisibleTab, 
     if (typeof t.tabId !== 'number' || !t.url) return { ok: false, reason: '原标签信息缺失，不能拿别的页面凑数' };
     let before = null;
     try { before = await tabsGet(t.tabId); } catch { before = null; }
-    if (!before || before.url !== t.url || (typeof t.windowId === 'number' && before.windowId !== t.windowId))
+    if (!before || before.active === false || before.url !== t.url || (typeof t.windowId === 'number' && before.windowId !== t.windowId))
       return { ok: false, reason: '原标签已切换或关闭，不能拿切换后的页面凑数' };
     let shot = null;
     try { shot = await captureVisibleTab(before.windowId, { format: 'png' }); } catch { shot = null; }
@@ -98,7 +98,7 @@ export function createCaptureEntry({ getConnection, tabsGet, captureVisibleTab, 
     if (shot && String(shot).startsWith('data:image') && String(shot).length <= maxRawBytes) {
       let after = null;
       try { after = await tabsGet(t.tabId); } catch { after = null; }
-      if (after && after.url === t.url) accepted = shot;
+      if (after && after.active !== false && after.url === t.url && after.windowId === before.windowId) accepted = shot;
     }
     if (!accepted) return { ok: false, reason: '截图不可用，这次未附截图' };
     await setRawPreview({ draftId, rawPreview: accepted, sourceUrl: t.url });

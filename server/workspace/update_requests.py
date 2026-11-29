@@ -1,0 +1,123 @@
+"""Web 与可选 Debian 更新服务之间的固定请求协议。"""
+import json
+import os
+import stat
+import tempfile
+import time
+from pathlib import Path
+
+from workspace import release_manifest, upgrade
+
+RUNTIME = Path('/run/website-workspace-update')
+REQUEST_NAME = 'request.json'
+READY_SECONDS = 1800
+
+
+def inbox():
+    return RUNTIME / 'inbox'
+
+
+def enabled():
+    try:
+        return (os.name == 'posix' and RUNTIME.stat().st_uid == 0
+                and not RUNTIME.stat().st_mode & 0o022 and os.access(inbox(), os.W_OK))
+    except OSError:
+        return False
+
+
+def status():
+    try:
+        result = json.loads((RUNTIME / 'status.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        result = {}
+    if (inbox() / REQUEST_NAME).exists():
+        if result.get('phase') not in ('checking', 'applying'):
+            return {'phase': 'queued'}
+    return result
+
+
+def ready_for(result, version, current):
+    return (result.get('phase') == 'ready' and result.get('version') == version
+            and result.get('current') == current
+            and 0 <= time.time() - result.get('at', 0) < READY_SECONDS)
+
+
+def enqueue(action, version, current):
+    payload = {'action': action, 'version': version, 'current': current, 'at': time.time()}
+    with tempfile.NamedTemporaryFile(mode='w', dir=inbox(), delete=False, encoding='utf-8') as stream:
+        temporary = Path(stream.name)
+        try:
+            json.dump(payload, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.link(temporary, inbox() / REQUEST_NAME)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def _read_request(directory, uid):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    descriptor = os.open(REQUEST_NAME, flags, dir_fd=directory)
+    with os.fdopen(descriptor, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != uid or not 1 <= info.st_size <= 1024:
+            raise ValueError('更新请求文件无效')
+        data = stream.read(1025)
+    if len(data) > 1024:
+        raise ValueError('更新请求文件过大')
+    payload = json.loads(data)
+    if (type(payload) is not dict or set(payload) != {'action', 'version', 'current', 'at'}
+            or payload['action'] not in ('precheck', 'apply') or type(payload['at']) not in (int, float)
+            or not 0 <= time.time() - payload['at'] < 600):
+        raise ValueError('更新请求格式无效或已过期')
+    for label in ('version', 'current'):
+        value = payload[label]
+        if not isinstance(value, str) or len(value) > 64:
+            raise ValueError('更新版本无效')
+        release_manifest.parse_version(value)
+    return payload
+
+
+def _write(phase, **details):
+    upgrade.atomic_json(RUNTIME / 'status.json', {'phase': phase, 'at': time.time(), **details})
+
+
+def process():
+    import pwd
+
+    account = pwd.getpwnam('website-workspace')
+    directory = os.open(inbox(), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        request = _read_request(directory, account.pw_uid)
+        action, version, current = request['action'], request['version'], request['current']
+        if current != upgrade.current_version() or upgrade.is_maintenance():
+            raise ValueError('当前版本或维护状态已变化')
+        previous = json.loads((RUNTIME / 'status.json').read_text(encoding='utf-8')) if action == 'apply' else {}
+        if action == 'apply' and not ready_for(previous, version, current):
+            raise ValueError('预检无效或已过期')
+        _write('applying' if action == 'apply' else 'checking', version=version, current=current)
+        releases = release_manifest.fetch_releases(upgrade.release_repo())
+        candidate = release_manifest.pick_update(current, releases, upgrade.release_track())
+        if not candidate or candidate['version'] != version:
+            raise ValueError('发布轨道的最新版本已变化')
+        if action == 'precheck':
+            with upgrade.upgrade_lock():
+                result = upgrade.precheck(version)
+            _write('ready', version=version, current=current, extensionVersion=result['extensionVersion'])
+        else:
+            upgrade.apply(version)
+            _write('complete', version=version, current=current)
+    except FileNotFoundError as exc:
+        if exc.filename != REQUEST_NAME:
+            _write('failed', message='缺少更新所需文件，请检查服务器日志。')
+            raise
+    except Exception:
+        _write('failed', message='更新操作未完成，请查看最近阶段和服务器日志。')
+        raise
+    finally:
+        try:
+            os.unlink(REQUEST_NAME, dir_fd=directory)
+        except FileNotFoundError:
+            pass
+        finally:
+            os.close(directory)

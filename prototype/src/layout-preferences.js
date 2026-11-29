@@ -2,6 +2,9 @@
 export const LAYOUT_SCHEMA_VERSION = 1;
 export const SORT_OPTIONS = [
   { id: 'pinned', label: '置顶优先' },
+  { id: 'frequency', label: '访问频率' },
+  { id: 'visits', label: '访问量' },
+  { id: 'lastVisited', label: '最近访问' },
   { id: 'recent', label: '最近收藏' },
   { id: 'name', label: '名称' },
 ];

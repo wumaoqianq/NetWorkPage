@@ -114,3 +114,15 @@ test('图标状态从 presentation 读取，不把缺失图标当成有图', () 
   assert.deepEqual(getIcon({ presentation: { icon: { present: true, url: '/icon' } } }), { present: true, url: '/icon' });
   assert.equal(getIcon({}).present, false);
 });
+
+
+test('排序支持按访问频率、访问量与最近访问时间排列', () => {
+  const items = [
+    { id: 'a', name: 'A', stats: { visitCount: 2, visitFrequency: 8.5, lastVisitedAt: '2026-11-29T05:00:00Z' } },
+    { id: 'b', name: 'B', stats: { visitCount: 20, visitFrequency: 3.0, lastVisitedAt: '2026-11-28T05:00:00Z' } },
+    { id: 'c', name: 'C', stats: { visitCount: 1, visitFrequency: 1.5, lastVisitedAt: '2026-11-29T06:00:00Z' } },
+  ];
+  assert.deepEqual(sortSites(items, 'frequency').map(s => s.id), ['a', 'b', 'c']);
+  assert.deepEqual(sortSites(items, 'visits').map(s => s.id), ['b', 'a', 'c']);
+  assert.deepEqual(sortSites(items, 'lastVisited').map(s => s.id), ['c', 'a', 'b']);
+});

@@ -10,6 +10,7 @@ export function useWorkspace({ demo = false } = {}) {
   const [recent, setRecent] = useState(demo ? ['notion', 'github'] : []);
   const [categories, setCategories] = useState(demo ? initialCategories : []);
   const [collections, setCollections] = useState(demo ? initialCollections : []);
+  const [counts, setCounts] = useState({ unreadMail: 0, pendingFriends: 0, unreadNotifications: 0 });
   const [toast, setToast] = useState('');
   const [loading, setLoading] = useState(!demo);
   const [refreshing, setRefreshing] = useState(false);
@@ -26,6 +27,11 @@ export function useWorkspace({ demo = false } = {}) {
       const data = await loadWorkspace(api);
       revision.current = data.revision || '';
       setSites(data.sites); setRecent(data.recent || []); setCategories(data.categories || []); setCollections(data.collections || []);
+      setCounts({
+        unreadMail: Number(data.unreadMailCount || 0),
+        pendingFriends: Number(data.pendingFriendCount || 0),
+        unreadNotifications: Number(data.unreadNotificationCount || 0),
+      });
       setLastSynced(new Date());
     } catch (failure) {
       if (!background) { setError(failure.message); throw failure; }
@@ -104,7 +110,7 @@ export function useWorkspace({ demo = false } = {}) {
         presentation: { ...item.presentation, icon: revision ? { present: true, revision, url: `/api/sites/${site.id}/icon?rev=${revision}` } : item.presentation?.icon },
       } : item));
       setToast(`已更新「${site.name}」的网站图标${icon.sourceHost ? `（${icon.sourceHost}）` : ''}`);
-      return true;
+      return result;
     } catch (failure) {
       if (failure.status === 409) refresh({ background: true }).catch(() => {});
       setToast(`${failure.message}${failure.code === 'icon_refresh_private' ? '：请在该网站页面打开扩展并选择“更新网站图标”。' : ''}`);
@@ -159,10 +165,53 @@ export function useWorkspace({ demo = false } = {}) {
     setRecent(['notion', 'github']);
     setToast('已恢复初始示例数据');
   }
+  const syncCounts = useCallback(patch => {
+    setCounts(prev => {
+      const next = {
+        unreadMail: patch.unreadMail ?? prev.unreadMail,
+        pendingFriends: patch.pendingFriends ?? prev.pendingFriends,
+        unreadNotifications: patch.unreadNotifications ?? prev.unreadNotifications,
+      };
+      if (next.unreadMail === prev.unreadMail && next.pendingFriends === prev.pendingFriends && next.unreadNotifications === prev.unreadNotifications) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+  const refreshCounts = useCallback(async () => {
+    if (demo) return;
+    try {
+      const [mail, notes] = await Promise.all([
+        api.request('/api/mail?box=inbox').catch(() => null),
+        api.request('/api/notifications').catch(() => null),
+      ]);
+      syncCounts({
+        ...(mail ? { unreadMail: Number(mail.unreadMailCount ?? 0), pendingFriends: Number(mail.pendingFriendCount ?? 0) } : {}),
+        ...(notes ? { unreadNotifications: Number(notes.unreadCount ?? 0) } : {}),
+      });
+    } catch { /* ignore background count errors */ }
+  }, [demo, syncCounts]);
   function visit(site, endpoint) {
-    setRecent(current => [site.id, ...current.filter(id => id !== site.id)].slice(0, 6));
+    const nowIso = new Date().toISOString();
+    setRecent(current => [site.id, ...current.filter(id => id !== site.id)].slice(0, 50));
+    setSites(current => current.map(item => {
+      if (item.id !== site.id) return item;
+      const prev = item.stats || {};
+      const nextCount = Number(prev.visitCount || 0) + 1;
+      const nextRecent = Number(prev.recentVisitCount || 0) + 1;
+      return { ...item, stats: { ...prev, visitCount: nextCount, recentVisitCount: nextRecent,
+        visitFrequency: Number((Number(prev.visitFrequency || 0) + 1.75).toFixed(2)), lastVisitedAt: nowIso } };
+    }));
     window.open(endpoint.url, '_blank', 'noopener,noreferrer');
-    if (!demo) api.request('/api/visits', { method: 'POST', body: { siteId: site.id, endpointId: endpoint.id } }).catch(() => setToast('网站已打开，访问记录暂未保存'));
+    if (!demo) {
+      api.request('/api/visits', { method: 'POST', body: { siteId: site.id, endpointId: endpoint.id } })
+        .then(res => {
+          if (res?.stats) {
+            setSites(current => current.map(item => item.id === site.id ? { ...item, stats: res.stats } : item));
+          }
+        })
+        .catch(() => setToast('网站已打开，访问记录暂未保存'));
+    }
   }
   function importSites(items) {
     if (!demo) throw new Error('请使用导入预览，确认后再写入数据库');
@@ -181,5 +230,5 @@ export function useWorkspace({ demo = false } = {}) {
     } catch (failure) { setToast(`${failure.message} 请刷新数量后重试。`); return false; }
     finally { setPending(current => current - 1); }
   }
-  return { sites, recent, categories, collections, toast, setToast, save, patch, remove, removePreview, refreshIcon, repairMissingIcons, refetchIcon, uploadLocalIcon, reset, visit, importSites, completeInbox, loading, refreshing, lastSynced, error, pending, refresh };
+  return { sites, recent, categories, collections, counts, syncCounts, refreshCounts, toast, setToast, save, patch, remove, removePreview, refreshIcon, repairMissingIcons, refetchIcon, uploadLocalIcon, reset, visit, importSites, completeInbox, loading, refreshing, lastSynced, error, pending, refresh };
 }

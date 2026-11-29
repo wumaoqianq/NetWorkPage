@@ -13,10 +13,11 @@ from workspace.library import save_site
 from workspace.models import CaptureReceipt, Category, Collection, Endpoint
 from workspace.validation import safe_url, string_list, text
 
-UPDATE_FIELDS = {'name', 'description', 'purpose', 'category', 'tags', 'collections', 'pinned',
-                 'homepage', 'preview', 'icon'}
+UPDATE_FIELDS = {'name', 'description', 'purpose', 'category', 'tags', 'aliases', 'collections', 'pinned',
+                 'homepage', 'kind', 'accounts', 'preview', 'icon'}
 INPUT_FIELDS = {'clientCaptureId', 'url', 'title', 'description', 'descriptionSource', 'purpose', 'notes',
-                'category', 'tags', 'collectionIds', 'pinned', 'later', 'homepageUrl', 'scope',
+                'category', 'tags', 'aliases', 'collectionIds', 'pinned', 'later', 'homepageUrl', 'scope',
+                'endpointLabel', 'kind', 'accounts',
                 'updateFields', 'expectedVersion', 'updateExisting', 'appendNotes', 'autoIcon'}
 
 
@@ -104,7 +105,14 @@ def captures(request):
             raise ApiError('追加备注选项格式不正确')
         category = text(data.get('category', ''), 100)
         tags = string_list(data.get('tags', []))
+        aliases = string_list(data.get('aliases', []), maximum=20, limit=100)
         collection_ids = string_list(data.get('collectionIds', []), maximum=30, limit=100)
+        kind = data.get('kind', 'external')
+        if kind not in ('external', 'selfhosted'):
+            raise ApiError('网站类型不正确')
+        accounts = data.get('accounts', [])
+        if not isinstance(accounts, list) or len(accounts) > 20:
+            raise ApiError('账号说明格式不正确或项目过多')
         pinned, later = data.get('pinned', False), data.get('later', False)
         if not isinstance(pinned, bool) or not isinstance(later, bool):
             raise ApiError('置顶或稍后整理选项格式不正确')
@@ -136,8 +144,8 @@ def captures(request):
             if 'homepage' in fields and not homepage:
                 raise ApiError('请填写并明确确认首页地址', 'homepage_confirmation_required', 400)
             mapping = {'name': title, 'description': description, 'purpose': purpose,
-                       'category': category, 'tags': tags, 'collections': collection_ids, 'pinned': pinned,
-                       'homepage': homepage}
+                       'category': category, 'tags': tags, 'aliases': aliases, 'collections': collection_ids,
+                       'pinned': pinned, 'homepage': homepage, 'kind': kind, 'accounts': accounts}
             for key in set(fields) - {'preview', 'icon'}:
                 changes['homepageUrl' if key == 'homepage' else key] = mapping[key]
             if append_notes:
@@ -162,11 +170,17 @@ def captures(request):
                           request_fingerprint, result, 'preview' in fields, 'icon' in fields)
             return result
         scope = text(data.get('scope', '公网'), 100)
+        endpoint_label = text(data.get('endpointLabel', '默认入口'), 100) or '默认入口'
         site = save_capture(request.user, {'name': title, 'description': description, 'purpose': purpose,
-            'notes': notes, 'category': category, 'tags': tags, 'collections': collection_ids, 'pinned': pinned,
-            'homepageUrl': homepage, 'inbox': later,
-            'endpoints': [{'url': url, 'label': '默认入口', 'scope': scope}]}, source=source)
-        accepted = ['name', 'description', 'purpose', 'notes', 'category', 'tags', 'collections', 'pinned']
+            'notes': notes, 'category': category, 'tags': tags, 'aliases': aliases, 'collections': collection_ids,
+            'pinned': pinned, 'homepageUrl': homepage, 'inbox': later, 'kind': kind, 'accounts': accounts,
+            'endpoints': [{'url': url, 'label': endpoint_label, 'scope': scope}]}, source=source)
+        from workspace.social import create_notification
+        create_notification(
+            request.user, 'site_created', '站内成功新增收藏站',
+            f'已通过浏览器扩展收藏「{site.payload["name"]}」。', site_id=site.pk,
+        )
+        accepted = ['name', 'description', 'purpose', 'notes', 'category', 'tags', 'aliases', 'collections', 'pinned', 'kind', 'accounts']
         _maybe_enqueue_icon_job(request, site, capture_id, auto_icon)
         result = capture_result(site, False, 'created', accepted, True, True)
         store_receipt(request.user, request.device, capture_id, site,

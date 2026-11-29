@@ -16,19 +16,44 @@
       <div class="shot-actions"><button id="shot-retry" type="button" class="quiet" hidden>重新截图</button><button id="shot-drop" type="button" class="quiet" hidden>这次不带截图</button></div>
     </section>
     <form id="capture-form" class="cap-form">
-      <label for="category">分类（工作台自定义分类）</label>
-      <select id="category"><option value="">未分类</option></select>
-      <p id="options-hint" class="hint">正在读取当前账号分类…</p>
+      <div class="org-block">
+        <div class="org-head"><label for="category">网站分类</label><span class="org-tag">单选 · 归属类型</span></div>
+        <select id="category"><option value="">未分类</option></select>
+      </div>
+      <div class="org-block">
+        <div class="org-head"><span class="org-label" id="collections-label">加入工作集</span><span class="org-tag">可多选 · 跨分类组合</span></div>
+        <div id="capture-collections" class="collection-picker" role="group" aria-labelledby="collections-label"></div>
+      </div>
+      <p id="options-hint" class="hint">正在读取当前账号分类与工作集…</p>
+      <div class="quick-flags">
+        <label class="check"><input type="checkbox" id="selfhosted"> 收入「我的部署」（自建服务）</label>
+        <label class="check"><input type="checkbox" id="pinned"> 置顶优先</label>
+      </div>
       <label for="notes">我的备注 <span id="notes-count" class="character-count">0/2000</span></label>
-      <textarea id="notes" rows="3" maxlength="2000" placeholder="给自己的备注，仅当前账号可见"></textarea>
-      <label class="check"><input type="checkbox" id="later"> 稍后整理（放入收件箱，不直接进网站库）</label>
-      <label class="check"><input type="checkbox" id="no-auto-icon"> 不要自动补齐网站图标</label>
-      <div class="actions"><button id="save" class="primary" type="submit">收藏到网站库</button></div>
-      <p class="hint">点收藏后文字先可靠存到本机，截图/图标随后在后台同步；关闭本弹窗也会继续。不会打开新标签页或跳转工作台。</p>
+      <textarea id="notes" rows="2" maxlength="2000" placeholder="给自己的备注，仅当前账号可见"></textarea>
+      <details class="capture-more"><summary>完整站点配置（入口 / 简介 / 别名 / 账号说明）</summary>
+        <label for="capture-title">网站名称</label><input id="capture-title" maxlength="100" required>
+        <div class="two-col">
+          <div><label for="capture-endpoint-label">入口名称</label><input id="capture-endpoint-label" maxlength="100" value="默认入口" placeholder="默认入口"></div>
+          <div><label for="capture-scope">访问条件</label><select id="capture-scope"><option>公网</option><option>局域网</option><option>本机</option><option>需 VPN</option></select></div>
+        </div>
+        <label for="capture-homepage">首页地址（选填）</label><input id="capture-homepage" type="url" maxlength="2048" placeholder="https://example.com/">
+        <label for="capture-description">网站简介</label><textarea id="capture-description" rows="2" maxlength="500"></textarea>
+        <label for="capture-purpose">我的用途</label><textarea id="capture-purpose" rows="2" maxlength="1000" placeholder="以后会因为什么用途找回它？"></textarea>
+        <label for="capture-tags">标签</label><input id="capture-tags" maxlength="250" placeholder="用逗号分隔">
+        <label for="capture-aliases">别名与搜索关键词</label><input id="capture-aliases" maxlength="500" placeholder="用逗号分隔，便于搜索找回">
+        <div class="accounts-block">
+          <div class="org-head"><span class="org-label">账号说明（不存密码）</span><button id="add-account" type="button" class="quiet">+ 添加账号</button></div>
+          <div id="capture-accounts"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="no-auto-icon"> 不要自动补齐网站图标</label>
+      </details>
+      <div class="actions"><button id="save" class="primary" type="submit" disabled>收藏到网站库</button></div>
     </form>
-    <section id="cap-result" class="cap-result" hidden>
+    <section id="cap-result" class="cap-result" role="status" hidden>
       <div id="cap-result-title" class="title"></div>
       <div id="cap-result-detail" class="detail"></div>
+      <button id="check-save" type="button" class="quiet" hidden>重新核对保存状态</button>
     </section>
     <p id="message" role="status"></p>
   </main>

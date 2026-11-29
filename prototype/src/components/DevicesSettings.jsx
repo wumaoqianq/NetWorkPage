@@ -15,7 +15,7 @@ export function DevicesSettings({ notify, presence }) {
   const [downloading, setDownloading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [revoke, setRevoke] = useState(null);
-  const [steps, setSteps] = useState(true);
+  const [steps, setSteps] = useState(false);
   const [notes, setNotes] = useState(false);
   const [now, setNow] = useState(Date.now());
   const isEdge = navigator.userAgent.includes('Edg/');

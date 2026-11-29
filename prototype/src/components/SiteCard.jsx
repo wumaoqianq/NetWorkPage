@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Archive, ArrowClockwise, ArrowCounterClockwise, ArrowSquareOut, Camera, CaretRight, Check, Copy, DotsThreeVertical, ImageSquare, PencilSimple, PushPin, Trash } from '@phosphor-icons/react';
+import { Archive, ArrowClockwise, ArrowCounterClockwise, ArrowSquareOut, Camera, CaretRight, Check, Copy, DotsThreeVertical, ImageSquare, PaperPlaneTilt, PencilSimple, PushPin, Trash } from '@phosphor-icons/react';
 import { SiteIcon } from './SiteIcon.jsx';
 import { canRefreshSiteIcon, canViewScreenshot, displayAddress, getDefaultEndpoint, getIcon, getPreview, iconJobState, screenshotEntryLabel } from '../model.js';
 
 
-export function SiteCard({ site, mode, lazy = true, onDetails, onOpen, onEdit, onPatch, onRemove, onGuide, onRemovePreview, onViewScreenshot, onRefreshIcon }) {
+export function SiteCard({ site, mode, lazy = true, onDetails, onOpen, onEdit, onPatch, onRemove, onGuide, onRemovePreview, onViewScreenshot, onRefreshIcon, onShareMail }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
@@ -58,6 +58,7 @@ export function SiteCard({ site, mode, lazy = true, onDetails, onOpen, onEdit, o
       <button ref={menuTrigger} type="button" className="icon-button menu-trigger" aria-label={`管理${site.name}`} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(!menuOpen)}><DotsThreeVertical size={19} /></button>
       {menuOpen && <div className="dropdown-menu" role="menu">
         <button type="button" role="menuitem" onClick={() => act(() => onEdit(site))}><PencilSimple />编辑资料</button>
+        {onShareMail && !site.deleted && <button type="button" role="menuitem" onClick={() => act(() => onShareMail(site))}><PaperPlaneTilt />写信分享给好友</button>}
         {onRefreshIcon && canRefreshSiteIcon(site) && <button type="button" role="menuitem" disabled={iconPending} onClick={refreshIcon}><ArrowClockwise />{iconPending ? '正在更新图标…' : icon.present ? '重新获取网站图标' : '更新网站图标'}</button>}
         <button type="button" role="menuitem" onClick={() => act(() => onGuide(site))}><Camera />用扩展更新素材</button>
         {preview.present && <button type="button" role="menuitem" onClick={() => act(() => onRemovePreview(site))}><Trash />移除截图</button>}
@@ -78,7 +79,7 @@ export function SiteCard({ site, mode, lazy = true, onDetails, onOpen, onEdit, o
     </div>
     {copyError && <p className="card-copy-error" role="alert">{copyError}</p>}
     {tier !== 'compact' && <button type="button" className="site-description" onClick={() => onDetails(site)}>{site.notes && <em className="deck-summary-mark">备注</em>}{summary}</button>}
-    <div className="card-tags"><span className="category-chip">{site.category || '未分类'}</span>{site.tags.slice(0, 2).map(tag => <span key={tag}>{tag}</span>)}{site.tags.length > 2 && <span className="card-tag-count">+{site.tags.length - 2}</span>}{site.endpoints.length > 1 && <button type="button" className="entry-shortcut" onClick={() => onDetails(site)}>{site.endpoints.length} 个入口<CaretRight size={11} /></button>}</div>
+    <div className="card-tags"><span className="category-chip">{site.category || '未分类'}</span>{Number(site.stats?.visitCount || 0) > 0 && <span className="visit-count-chip" title={`累计访问 ${site.stats.visitCount} 次`}>访问 {site.stats.visitCount}</span>}{site.tags.slice(0, 2).map(tag => <span key={tag}>{tag}</span>)}{site.tags.length > 2 && <span className="card-tag-count">+{site.tags.length - 2}</span>}{site.endpoints.length > 1 && <button type="button" className="entry-shortcut" onClick={() => onDetails(site)}>{site.endpoints.length} 个入口<CaretRight size={11} /></button>}</div>
     <footer className="card-footer"><button type="button" className={`screenshot-button ${!canViewScreenshot(site) ? 'missing-screenshot' : ''}`} onClick={() => onViewScreenshot(site)} title={canViewScreenshot(site) ? '查看当前页面截图' : '还没有截图'}><ImageSquare size={15} />{screenshotEntryLabel(site)}</button><button type="button" className="open-site" onClick={() => onOpen(site)}><ArrowSquareOut size={15} /><span>{site.deleted ? '查看资料' : '打开'}</span></button></footer>
   </div></article>;
 }

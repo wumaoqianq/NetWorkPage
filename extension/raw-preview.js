@@ -29,6 +29,7 @@ export function createRawPreviewHelper({ store, load, put, compressAsset, estima
     let done = 0;
     for (const record of Object.values(snap.captures)) {
       const preview = record.preview;
+      if (record.phase === 'draft') continue;
       if (!preview || preview.state !== 'raw' || !preview.rawBlobId) continue;
       if ((preview.compressAttempts || 0) >= 3) continue; // 有界重试，避免 worker 不支持时无限循环
       const blobRecord = snap.blobs[preview.rawBlobId];

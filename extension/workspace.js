@@ -11,7 +11,7 @@ const publicConnection = connection => {
 };
 
 export function createWorkspace({ config, outbox, request, bookmarks, now = Date.now,
-  extensionVersion = () => '1.10.1' }) { // 运行期由 SW 注入真实 manifest 版本
+  extensionVersion = () => '1.11.0' }) { // 运行期由 SW 注入真实 manifest 版本
   async function readConfig() { return config.read(); }
   async function status() {
     const cfg = await readConfig();
@@ -56,6 +56,18 @@ export function createWorkspace({ config, outbox, request, bookmarks, now = Date
     await config.set({ optionsCache: { ...(cfg.optionsCache || {}),
       [identity(connection)]: { data, fetchedAt: now() } } });
     return data;
+  }
+  async function captureOptions() {
+    const connection = requireConnection(await readConfig());
+    const data = await request('/api/extension/options', connection);
+    if (!Array.isArray(data.categories) || !Array.isArray(data.collections)) throw new Error('整理选项响应不完整。');
+    return { data, identity: identity(connection) };
+  }
+  async function cacheCaptureOptions(result) {
+    const cfg = await readConfig();
+    if (!cfg.connection || identity(cfg.connection) !== result.identity) return;
+    await config.set({ optionsCache: { ...(cfg.optionsCache || {}),
+      [result.identity]: { data: result.data, fetchedAt: now() } } });
   }
   async function checkRelease() {
     const cfg = await readConfig();
@@ -102,8 +114,9 @@ export function createWorkspace({ config, outbox, request, bookmarks, now = Date
     if (!rec) return { phase: 'missing' };
     return { phase: rec.phase, receipt: rec.receipt, lastError: rec.lastError,
       needsUserAction: rec.needsUserAction === true, category: rec.receipt?.category || '',
+      collectionCount: Array.isArray(rec.payload?.collectionIds) ? rec.payload.collectionIds.length : 0,
       iconJob: rec.receipt?.iconJob || null,
-      preview: rec.preview ? { state: rec.preview.state, displayUrl: rec.preview.displayUrl } : null,
+      preview: rec.preview ? { state: rec.preview.state, compressAttempts: rec.preview.compressAttempts || 0 } : null,
       icon: rec.icon ? { state: rec.icon.state, displayUrl: rec.icon.displayUrl } : null };
   }
   async function handle(message) {
@@ -111,6 +124,7 @@ export function createWorkspace({ config, outbox, request, bookmarks, now = Date
       case 'status': return status();
       case 'pair': return pair(message);
       case 'options': return loadOptions();
+      case 'capture-options': return captureOptions();
       case 'release': return checkRelease();
       case 'lookup': return lookup(message);
       case 'disconnect': await config.set({ connection: null }); return status();
@@ -144,5 +158,5 @@ export function createWorkspace({ config, outbox, request, bookmarks, now = Date
     const connection = (await readConfig()).connection;
     return outbox.flush(connection);
   }
-  return { handle, flush, status };
+  return { handle, flush, status, cacheCaptureOptions };
 }

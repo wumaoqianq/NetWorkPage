@@ -32,4 +32,5 @@ def options(request):
             'iconQuota': {'usedBytes': icon_quota_used(request.user), 'limitBytes': settings.ICON_QUOTA_BYTES},
             'capabilities': {'protocol': 2, 'explicitUpdate': True, 'previewAttachments': True,
                              'iconAttachments': True, 'notes': True, 'appendNotes': True,
-                             'fields': ['description', 'notes', 'category', 'tags', 'collections', 'pinned', 'later']}}
+                             'fields': ['description', 'notes', 'category', 'tags', 'aliases', 'collections',
+                                        'pinned', 'later', 'kind', 'endpointLabel', 'homepageUrl', 'accounts']}}

@@ -114,7 +114,9 @@ export function createOutbox({ store, request, readConnection, writeConnection, 
     const blobId = newId();
     const blobPut = [[blobId, { id: blobId, kind, dataUrl, bytes, width, height, createdAt: now() }]];
     const blobDelete = [asset.rawBlobId, asset.blobId].filter(Boolean);
-    const next = { ...record, [field]: { ...asset, state: 'ready', blobId, rawBlobId: null,
+    const phase = record.phase === 'complete' && asset.state === 'raw' && record.receipt?.canAttachPreview
+      ? 'uploading_assets' : record.phase;
+    const next = { ...record, phase, [field]: { ...asset, state: 'ready', blobId, rawBlobId: null,
       displayUrl: dataUrl, bytes, width, height, compressedAt: now() } };
     await store.commit({ capturePut: [[keyOf(draftId), { ...next, updatedAt: now() }]], blobPut, blobDelete });
     return next[field];

@@ -18,5 +18,5 @@ def frontend(request, path=''):
     if not target.is_file():
         return JsonResponse({'error': '前端尚未构建，请先运行前端构建', 'code': 'frontend_missing'}, status=503)
     response = FileResponse(target.open('rb'))
-    response['Cache-Control'] = 'public, max-age=31536000, immutable' if path.startswith('assets/') else 'no-cache'
+    response['Cache-Control'] = 'public, max-age=31536000, immutable' if path.startswith('assets/') else 'no-store, no-cache, must-revalidate'
     return response

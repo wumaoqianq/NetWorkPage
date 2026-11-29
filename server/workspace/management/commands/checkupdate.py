@@ -36,6 +36,17 @@ def save_cache(payload):
     return payload
 
 
+def check_latest(track, current, repo):
+    try:
+        releases = release_manifest.fetch_releases(repo)
+        picked = release_manifest.pick_update(current, releases, track)
+    except (OSError, ValueError) as exc:
+        return save_cache({'status': 'unavailable', 'current': current, 'track': track, 'repo': repo,
+                           'error': f'{type(exc).__name__}: {exc}'[:300]})
+    return save_cache({'status': 'update' if picked else 'current', 'current': current,
+                       'track': track, 'repo': repo, 'latest': picked})
+
+
 class Command(BaseCommand):
     help = '检查 GitHub Release 是否有可用更新（稳定轨道默认忽略预发布）'
 
@@ -56,21 +67,7 @@ class Command(BaseCommand):
             result = cached
             result['cached'] = True
         else:
-            try:
-                releases = release_manifest.fetch_releases(repo)
-            except Exception as exc:  # noqa: BLE001 - 上游不可用不应影响本地功能
-                result = {'status': 'unavailable', 'current': current, 'track': track, 'repo': repo,
-                          'error': f'{type(exc).__name__}: {exc}'[:300],
-                          'checkedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
-                save_cache(result)
-            else:
-                picked = release_manifest.pick_update(current, releases, track)
-                result = {'status': 'update' if picked else 'current',
-                          'current': current, 'track': track,
-                          'latest': picked or None,
-                          'repo': repo,
-                          'checkedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
-                save_cache(result)
+            result = check_latest(track, current, repo)
             result['cached'] = False
 
         if options['json']:

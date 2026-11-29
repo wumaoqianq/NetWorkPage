@@ -43,6 +43,7 @@ const workspace = createWorkspace({ config, outbox, request, bookmarks, now: Dat
   extensionVersion: () => chrome.runtime.getManifest().version });
 
 let chain = Promise.resolve();
+let draftChain = Promise.resolve();
 function serial(operation) {
   const result = chain.then(operation);
   chain = result.catch(error => console.warn('网站工作台：', error.message));
@@ -64,6 +65,15 @@ async function migrateLegacy() {
     console.warn('网站工作台：旧数据迁移未完成，旧存储保持可恢复：', error.message);
     return { skipped: false, error: error.message };
   }
+}
+let syncScheduled = false;
+function scheduleSync() {
+  if (syncScheduled) return;
+  syncScheduled = true;
+  void serial(async () => {
+    syncScheduled = false;
+    await synchronize();
+  }).catch(() => {});
 }
 async function synchronize() {
   // 弹窗可能在压缩前就被关闭：后台用原生 OffscreenCanvas 把已落盘的原始快照压成有界 WebP。
@@ -122,20 +132,29 @@ chrome.runtime.onStartup.addListener(() => {
   void serial(async () => { await migrateLegacy(); await synchronize(); });
 });
 chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === SYNC_ALARM) void serial(synchronize);
+  if (alarm.name === SYNC_ALARM) scheduleSync();
 });
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
-  const task = message.type === 'capture-open'
-    ? entry.openForPopup(message.tab || {})
-    : message.type === 'capture-recapture'
-      ? entry.recapture(message.draftId)
-      : workspace.handle(message);
-  serial(() => task).then(data => {
-    respond({ ok: true, data });
-    if (['capture-open', 'capture-recapture', 'capture-submit', 'capture-compress',
-      'capture-retry', 'capture', 'retry', 'pair'].includes(message.type)) {
-      void serial(synchronize);
+  const task = () => {
+    if (message.type === 'capture-open') return entry.openForPopup(message.tab || {});
+    if (message.type === 'capture-recapture') return entry.recapture(message.draftId);
+    return workspace.handle(message);
+  };
+  // 按捕获 ID 读取快照及获取整理选项不阻塞发件箱的本机保存回执。
+  const readOnly = ['capture-status', 'capture-draft', 'capture-options'].includes(message.type);
+  let result;
+  if (readOnly) result = task();
+  else if (['capture-open', 'capture-submit'].includes(message.type)) {
+    // 这两步只创建草稿或把草稿落盘。同步器从不写未提交的草稿。
+    result = draftChain.then(task);
+    draftChain = result.catch(() => {});
+  } else result = serial(task);
+  result.then(data => {
+    respond({ ok: true, data: message.type === 'capture-options' ? data.data : data });
+    if (message.type === 'capture-options') void serial(() => workspace.cacheCaptureOptions(data)).catch(() => {});
+    if (['capture-submit', 'capture-retry', 'capture', 'retry', 'pair'].includes(message.type)) {
+      scheduleSync();
     }
   }, error => respond({ ok: false, error: error.message, code: error.code, status: error.status }));
   return true;

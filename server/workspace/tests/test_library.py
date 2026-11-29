@@ -3,6 +3,39 @@ from workspace.tests.base import ApiTest
 
 
 class LibraryTests(ApiTest):
+    def test_collection_members_are_atomic_versioned_and_owner_scoped(self):
+        groups = self.client.get('/api/workspace').json()['collections']
+        a = self.site('https://example.com/a')
+        b = self.site('https://example.com/b')
+        endpoint = '/api/collections/' + groups[0]['id']
+        members = [{'id': a['id'], 'version': a['version'], 'included': True},
+                   {'id': b['id'], 'version': b['version'] + 1, 'included': True}]
+        self.assertEqual(self.send(endpoint, {'members': members}, 'patch').status_code, 409)
+        self.assertEqual(self.client.get('/api/sites/' + a['id']).json()['collections'], [])
+        members[1]['version'] = b['version']
+        self.assertEqual(self.send(endpoint, {'members': members}, 'patch').status_code, 200)
+        saved = self.client.get('/api/sites/' + a['id']).json()
+        self.assertEqual(saved['collections'], [groups[0]['id']])
+        self.assertEqual(saved['version'], a['version'] + 1)
+        self.client.force_login(self.b)
+        foreign_group = self.client.get('/api/workspace').json()['collections'][0]['id']
+        self.assertEqual(self.send('/api/collections/' + foreign_group, {'members': [members[0]]}, 'patch').status_code, 404)
+
+    def test_removing_home_organization_retains_site_and_other_membership(self):
+        category = '开发/文档'
+        self.assertEqual(self.send('/api/categories', {'name': category}).status_code, 200)
+        groups = [group['id'] for group in self.client.get('/api/collections').json()['collections']]
+        site = self.site(category=category, collections=groups, notes='保留资料')
+        path = '/api/sites/' + site['id']
+        renamed = self.send('/api/categories', {'oldName': category, 'name': '文档'}, 'patch')
+        self.assertEqual(renamed.json()['affected'], 1)
+        self.assertEqual(self.send('/api/categories', {'name': '文档'}, 'delete').status_code, 200)
+        self.assertEqual(self.send('/api/collections/' + groups[0], method='delete').status_code, 200)
+        saved = self.client.get(path).json()
+        self.assertEqual(saved['category'], '')
+        self.assertEqual(saved['collections'], [groups[1]])
+        self.assertEqual(saved['notes'], '保留资料')
+
     def test_combined_site_payload_is_bounded(self):
         response = self.send('/api/sites', {'name': 'large', 'endpoints': [{'url': 'https://large.test'}],
             'accounts': [{'username': 'u' * 2000, 'notes': '记' * 2000} for _ in range(20)]})

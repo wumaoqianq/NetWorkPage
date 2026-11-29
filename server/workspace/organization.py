@@ -25,6 +25,34 @@ def collections(request, pk=None):
                         site.save(update_fields=['payload', 'version', 'updated_at'])
                 collection.delete()
                 return {'deleted': True}
+            if 'members' in data:
+                members = data['members']
+                if not isinstance(members, list) or len(members) > 10000:
+                    raise ApiError('工作集成员格式不正确')
+                seen = set()
+                for change in members:
+                    if (not isinstance(change, dict) or set(change) != {'id', 'version', 'included'}
+                            or not isinstance(change['id'], str) or change['id'] in seen
+                            or type(change['version']) is not int or type(change['included']) is not bool):
+                        raise ApiError('工作集成员修改格式不正确')
+                    seen.add(change['id'])
+                    site = owned(Site, request.user, change['id'])
+                    if site.version != change['version']:
+                        raise ApiError('网站资料已变化，请重新载入成员列表', 'version_conflict', 409)
+                    if site.payload.get('deleted') or site.payload.get('archived'):
+                        raise ApiError('归档或删除的网站不能在此修改')
+                    groups = site.payload.get('collections', [])
+                    group_id = str(collection.pk)
+                    if change['included'] and group_id not in groups:
+                        groups = [*groups, group_id]
+                    elif not change['included']:
+                        groups = [value for value in groups if value != group_id]
+                    else:
+                        continue
+                    site.payload['collections'] = groups
+                    site.version += 1
+                    site.save(update_fields=['payload', 'version', 'updated_at'])
+                return collection_dto(collection)
             collection.name = text(data.get('name', collection.name), 100, True)
             collection.description = text(data.get('description', collection.description), 500)
             collection.save()

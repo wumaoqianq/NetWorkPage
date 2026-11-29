@@ -11,7 +11,10 @@ test('布局偏好默认值稳定且容忍损坏数据', () => {
 test('布局偏好保留合法侧栏/排序/视图选择', () => {
   assert.deepEqual(normalizeLayoutPreference({ schemaVersion: 1, sidebar: 'collapsed', sort: 'recent', mode: 'list' }),
     { schemaVersion: 1, sidebar: 'collapsed', sort: 'recent', mode: 'list' });
-  assert.equal(SORT_OPTIONS.length, 3);
+  assert.equal(normalizeLayoutPreference({ sort: 'frequency' }).sort, 'frequency');
+  assert.equal(normalizeLayoutPreference({ sort: 'visits' }).sort, 'visits');
+  assert.equal(normalizeLayoutPreference({ sort: 'lastVisited' }).sort, 'lastVisited');
+  assert.equal(SORT_OPTIONS.length, 6);
 });
 
 test('布局偏好与卡片尺寸偏好使用不同存储键，修改互不清空', () => {

@@ -22,19 +22,37 @@ export function fingerprint(payload) {
 
 export function buildPayload({ form = {}, target = {}, captureId }) {
   const value = (raw, max) => String(raw || '').trim().slice(0, max);
+  const list = (raw, max, limit = 30) => Array.isArray(raw)
+    ? [...new Set(raw.filter(item => typeof item === 'string').map(item => value(item, max)).filter(Boolean))].slice(0, limit)
+    : [];
+  const accounts = Array.isArray(form.accounts)
+    ? form.accounts.filter(item => item && typeof item === 'object').slice(0, 20).map(item => ({
+      label: value(item.label, 60), username: value(item.username, 200),
+      method: value(item.method, 60) || '邮箱密码', notes: value(item.notes, 300),
+      ...(value(item.loginUrl, 2000) ? { loginUrl: value(item.loginUrl, 2000) } : {}),
+    })).filter(item => item.label || item.username || item.notes)
+    : [];
+  const homepage = value(form.homepageUrl, 2048);
   return {
     clientCaptureId: captureId,
     url: String(target.url || ''),
     title: value(form.title ?? target.title, 100),
     description: cleanDescription(form.description ?? target.description),
-    descriptionSource: target.descriptionSource === 'page_meta' ? 'page_meta' : 'manual',
+    descriptionSource: target.descriptionSource === 'page_meta'
+      && cleanDescription(form.description ?? target.description) === cleanDescription(target.description) ? 'page_meta' : 'manual',
     purpose: value(form.purpose, 1000),
     notes: value(form.notes, 2000),
     category: value(form.category, 100),
-    tags: [], collectionIds: [], pinned: false,
+    tags: list(form.tags, 30, 30),
+    aliases: list(form.aliases, 50, 20),
+    collectionIds: list(form.collectionIds, 100, 30),
+    kind: form.kind === 'selfhosted' ? 'selfhosted' : 'external',
+    pinned: form.pinned === true,
     later: form.later === true,
-    homepageUrl: '',
-    scope: target.scope || '公网',
+    homepageUrl: /^https?:\/\//i.test(homepage) ? homepage : '',
+    endpointLabel: value(form.endpointLabel, 100) || '默认入口',
+    scope: ['公网', '局域网', '本机', '需 VPN'].includes(form.scope) ? form.scope : target.scope || '公网',
+    accounts,
     updateFields: [], updateExisting: false, appendNotes: false,
     // 阶段 D：用户未拒绝时由服务端在后台登记缺图补齐 Job；false 表示这次不自动补图。
     autoIcon: form.autoIcon !== false,

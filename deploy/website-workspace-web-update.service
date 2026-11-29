@@ -1,0 +1,15 @@
+[Unit]
+Description=Verify or apply a signed Website Workspace release
+After=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+EnvironmentFile=/etc/website-workspace.env
+WorkingDirectory=/opt/website-workspace/current
+ExecStart=/opt/website-workspace/current/.venv/bin/python /opt/website-workspace/current/scripts/manage_env.py --env-file /etc/website-workspace.env process_web_update
+TimeoutStartSec=2h
+UMask=0022

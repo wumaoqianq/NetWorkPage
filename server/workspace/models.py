@@ -36,6 +36,8 @@ class Site(Owned):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     payload = models.JSONField(default=dict)
     version = models.PositiveIntegerField(default=1)
+    visit_count = models.PositiveIntegerField(default=0)
+    last_visited_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -215,3 +217,69 @@ class IconJob(Owned):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['site', 'source_version'],
                                                name='unique_icon_job_site_source')]
+
+
+class Friendship(models.Model):
+    """用户间好友关系与申请记录。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='friendships_sent', on_delete=models.CASCADE)
+    addressee = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='friendships_received', on_delete=models.CASCADE)
+    status = models.CharField(max_length=20, default='pending')
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['requester', 'addressee'], name='unique_friendship_pair')]
+
+
+class UserBlock(Owned):
+    """用户黑名单：屏蔽恶意好友申请与站内信件投递。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    blocked = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='blocked_by_users', on_delete=models.CASCADE)
+    reason = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner', 'blocked'], name='unique_user_block')]
+
+
+class MailMessage(models.Model):
+    """用户间站内邮箱信件：支持好友或非好友按账号 ID 分享网站、工作集与数据包。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='sent_mails', on_delete=models.CASCADE)
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='received_mails', on_delete=models.CASCADE)
+    subject = models.CharField(max_length=160)
+    body = models.TextField(max_length=5000, blank=True)
+    attachments = models.JSONField(default=list)
+    delivery_status = models.CharField(max_length=20, default='delivered')
+    failure_reason = models.CharField(max_length=200, blank=True)
+    is_friend_delivery = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_count = models.PositiveIntegerField(default=0)
+    sender_deleted = models.BooleanField(default=False)
+    recipient_deleted = models.BooleanField(default=False)
+    recipient_starred = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['recipient', 'recipient_deleted', 'delivery_status', '-created_at']),
+            models.Index(fields=['sender', 'sender_deleted', '-created_at']),
+        ]
+
+
+class WorkspaceNotification(Owned):
+    """站内事件通知：新信件、信件查看/收取、发送失败、成功新增收藏站、好友动态。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=40)
+    title = models.CharField(max_length=120)
+    description = models.CharField(max_length=500)
+    mail_id = models.CharField(max_length=64, blank=True)
+    site_id = models.CharField(max_length=64, blank=True)
+    read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['owner', '-created_at'])]

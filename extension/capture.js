@@ -108,11 +108,26 @@ function startPolling() {
 
 function renderOptions(options) {
   const select = $('#category');
+  const selected = select.value;
   select.replaceChildren(new Option('未分类', ''));
   const categories = Array.isArray(options?.categories) ? options.categories : [];
   for (const name of categories) select.append(new Option(name, name));
-  $('#options-hint').textContent = categories.length
-    ? `当前账号共 ${categories.length} 个分类` : '当前账号暂无自定义分类，可留空（未分类）。';
+  if (selected && categories.includes(selected)) select.value = selected;
+  const groups = $('#capture-collections');
+  const checked = new Set([...groups.querySelectorAll('input:checked')].map(input => input.value));
+  groups.replaceChildren();
+  const collections = Array.isArray(options?.collections) ? options.collections : [];
+  for (const item of collections) {
+    const id = String(item.id);
+    const label = document.createElement('label');
+    label.className = 'check';
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.value = id; input.checked = checked.has(id);
+    label.append(input, document.createTextNode(item.name));
+    groups.append(label);
+  }
+  if (!groups.childElementCount) groups.textContent = '暂无工作集';
+  $('#options-hint').textContent = `当前账号：${categories.length ? `${categories.length} 个分类` : '暂无分类'}（单选）· ${collections.length ? `${collections.length} 个工作集` : '暂无工作集'}（可多选）`;
 }
 function renderTarget(draft, conn) {
   connection = conn;
@@ -143,7 +158,10 @@ $('#capture-form').addEventListener('submit', async event => {
   try {
     const result = await send({ type: 'capture-submit', draftId,
       form: { title: $('#page-title').textContent, notes: $('#notes').value,
-        category: $('#category').value, later: $('#later').checked,
+        category: $('#category').value,
+        collectionIds: [...$('#capture-collections').querySelectorAll('input:checked')].map(input => input.value),
+        kind: $('#selfhosted')?.checked ? 'selfhosted' : 'external',
+        pinned: $('#pinned')?.checked === true,
         autoIcon: !$('#no-auto-icon').checked } });
     lastPhase = statusSignature(result);
     showMessage('已保存本地。');

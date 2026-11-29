@@ -189,7 +189,8 @@ test('buildPayload 只含服务器允许的字段，URL 固定为目标，不改
   assert.equal(payload.url, 'https://site-a.example/');
   assert.equal(payload.clientCaptureId, captureId);
   const allowed = new Set(['clientCaptureId', 'url', 'title', 'description', 'descriptionSource', 'purpose',
-    'notes', 'category', 'tags', 'collectionIds', 'pinned', 'later', 'homepageUrl', 'scope',
+    'notes', 'category', 'tags', 'aliases', 'collectionIds', 'kind', 'pinned', 'later', 'homepageUrl',
+    'endpointLabel', 'scope', 'accounts',
     'updateFields', 'expectedVersion', 'updateExisting', 'appendNotes', 'autoIcon']);
   for (const key of Object.keys(payload)) assert.ok(allowed.has(key), 'unexpected field ' + key);
   assert.equal(payload.autoIcon, true, '默认允许自动补图');

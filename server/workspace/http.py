@@ -31,7 +31,7 @@ def body(request):
 
 
 def user_dto(user):
-    return {'id': user.pk, 'email': user.email, 'name': user.first_name or user.email,
+    return {'id': user.pk, 'accountId': str(user.pk), 'email': user.email, 'name': user.first_name or user.email,
             'isAdmin': user.is_staff} if user and user.is_authenticated else None
 
 

@@ -1,6 +1,12 @@
 export const $ = selector => document.querySelector(selector);
 export async function send(message) {
-  const result = await chrome.runtime.sendMessage(message);
+  let timer;
+  let result;
+  try {
+    result = await Promise.race([chrome.runtime.sendMessage(message), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Object.assign(new Error('后台响应超时，正在核对本机保存状态。'), { code: 'response_timeout' })), 10000);
+    })]);
+  } finally { clearTimeout(timer); }
   if (!result?.ok) throw Object.assign(new Error(result?.error || '扩展后台暂时不可用，请重新打开。'),
     { code: result?.code, status: result?.status });
   return result.data;

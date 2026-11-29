@@ -198,6 +198,10 @@ sudo .venv/bin/python scripts/manage_env.py --env-file /etc/website-workspace.en
 
 若 GitHub 下载不稳定，把原始服务端归档、`release-manifest.json` 与签名 `.sig` 放到受控目录，在预检和执行命令上都加 `--asset-dir /path/to/assets`。每次都用独立固定公钥重新验证，不借用旧备份或过往解包结果。可安装并启用 `website-workspace-update-check.service` 和 `.timer`，定时刷新管理员面板缓存；调度失败不会中断收藏。
 
+网页可在「系统管理 → 系统更新」主动检查 GitHub。要同时启用网页预检和安装，在已使用标准 Debian 版本目录的部署中安装 `website-workspace-web-update.path` 和 `.service` 到 `/etc/systemd/system/`，将 `website-workspace-web-update.conf` 安装到 `/etc/tmpfiles.d/` 并运行 `systemd-tmpfiles --create /etc/tmpfiles.d/website-workspace-web-update.conf`。同步新版 `website-workspace.service` 的写入路径，重新加载 systemd 单元，启用 `website-workspace-web-update.path`，在维护窗口重启网页服务以应用沙箱配置。保留由 root 控制的部署目录、环境文件和固定发布公钥。
+
+管理员先检查更新、启动签名预检，再输入目标版本和当前管理员密码确认安装。网页只写固定格式的请求，独立服务重新检查发布轨道并验签，随后执行原有备份、迁移与回退流程。诊断时查看 `journalctl -u website-workspace-web-update.service`。签名预检有 30 分钟有效期，重启主机后需要重新预检。
+
 执行时先在线准备新目录和依赖，再维护停写、停作业、创建并试恢复新备份，然后迁移、切换和验证。维护标记开启且应用进程在线时，写请求得到 `503`；进程停机期间也可能收到代理的 `502`，扩展会保留任务供重试。迁移一旦开始，任何异常都要成对恢复数据库与媒体；确认恢复和旧版健康均通过才重新开放。维护标记仍在或状态为 `rollback_failed` 时禁止直接重跑：检查 `/var/lib/website-workspace/upgrade-state.json`、systemd 日志和保留的失败现场。若已开放写入，先停写并保存现有数据库与媒体，再决定前滚或按[独立恢复演练](#备份与独立恢复演练)人工回退。不能用指定旧版本的升级命令代替人工回退。
 
 这里提供的 systemd/Caddy 文件尚未在真实 Debian 主机执行；本机只验证 Python 工具、测试和发布包。真实域名证书、网络、防火墙、Debian 服务权限及峰值资源需要部署时验证。

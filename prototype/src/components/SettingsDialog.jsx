@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Dialog } from './Dialog.jsx';
 import { SettingsDialog as DemoSettingsDialog } from './DemoSettingsDialog.jsx';
 import { DataSettings } from './DataSettings.jsx';
@@ -8,18 +7,38 @@ import { OrganizationSettings } from './OrganizationSettings.jsx';
 import { AdminSettings } from './AdminSettings.jsx';
 import { SharingSettings } from './SharingSettings.jsx';
 import { UpdateSettings } from './UpdateSettings.jsx';
+import { RecentVisitsModal } from './RecentVisitsModal.jsx';
 
-export function SettingsDialog({ workspace, user, demo, extensionPresence, initialTab = 'data', onClose, onLogout }) {
-  const [tab, setTab] = useState(initialTab);
+const titles = {
+  recent: '最近访问与高频统计',
+  data: '资料与导入', categories: '管理网站分类', collections: '管理工作集',
+  devices: '浏览器扩展', sharing: '分享链接', notifications: '站内通知',
+  account: '我的账号', admin: '用户管理', updates: '系统更新',
+};
+
+export function SettingsDialog({ workspace, user, demo, extensionPresence, initialTab = 'data', onClose, onLogout, onSelect, onOpenSite, onVisitSite, onOpenMail }) {
+  if (initialTab === 'recent') {
+    return <Dialog title={titles.recent} onClose={onClose} wide>
+      <div className="settings-content">
+        <RecentVisitsModal workspace={workspace} demo={demo} onOpen={onVisitSite} onDetails={onOpenSite} onClose={onClose} />
+      </div>
+    </Dialog>;
+  }
   if (demo) return <DemoSettingsDialog sites={workspace.sites} onClose={onClose} onReset={workspace.reset} onImport={workspace.importSites} notify={workspace.setToast} />;
-  const tabs = [['data', '资料与导入'], ['organization', '分类与工作集'], ['devices', '浏览器扩展'], ['sharing', '分享与通知'], ['account', '我的账号'], ...(user.isAdmin ? [['admin', '用户管理'], ['updates', '系统更新']] : [])];
-  return <Dialog title="工作台设置" onClose={onClose} wide><p className="muted small-text settings-save-hint">各操作按钮提交后即时保存；未提交的表单修改需点击对应“保存”按钮。</p><nav className="settings-tabs" aria-label="设置分类">{tabs.map(([id, name]) => <button key={id} className={tab === id ? 'selected' : ''} onClick={() => setTab(id)}>{name}</button>)}</nav><div className="settings-content">
-    {tab === 'data' && <DataSettings workspace={workspace} onConnectExtension={() => setTab('devices')} />}
-    {tab === 'organization' && <OrganizationSettings workspace={workspace} />}
-    {tab === 'devices' && <DevicesSettings notify={workspace.setToast} presence={extensionPresence} />}
-    {tab === 'sharing' && <SharingSettings workspace={workspace} />}
-    {tab === 'account' && <AccountSettings user={user} onLogout={onLogout} />}
-    {tab === 'admin' && user.isAdmin && <AdminSettings user={user} notify={workspace.setToast} />}
-    {tab === 'updates' && user.isAdmin && <UpdateSettings />}
-  </div></Dialog>;
+  const requested = initialTab === 'organization' ? 'categories' : initialTab;
+  const tab = Object.hasOwn(titles, requested) ? requested : 'data';
+  if (!user.isAdmin && ['admin', 'updates'].includes(tab)) {
+    return <Dialog title={titles[tab]} onClose={onClose}><p className="settings-content">此功能仅管理员可用。</p></Dialog>;
+  }
+  return <Dialog title={titles[tab]} onClose={onClose} wide>
+    <div className="settings-content">
+      {tab === 'data' && <DataSettings workspace={workspace} onConnectExtension={() => onSelect('devices')} />}
+      {['categories', 'collections'].includes(tab) && <OrganizationSettings key={tab} section={tab} workspace={workspace} />}
+      {tab === 'devices' && <DevicesSettings notify={workspace.setToast} presence={extensionPresence} />}
+      {['sharing', 'notifications'].includes(tab) && <SharingSettings key={tab} workspace={workspace} section={tab} onOpenMail={onOpenMail} onOpenSite={id => { const s = workspace.sites.find(item => item.id === id); if (s && onOpenSite) onOpenSite(s); }} onClose={onClose} />}
+      {tab === 'account' && <AccountSettings user={user} onLogout={onLogout} notify={workspace.setToast} />}
+      {tab === 'admin' && <AdminSettings user={user} notify={workspace.setToast} />}
+      {tab === 'updates' && <UpdateSettings />}
+    </div>
+  </Dialog>;
 }

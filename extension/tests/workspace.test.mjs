@@ -38,10 +38,16 @@ test('完整消息流：capture-draft→submit(已存本地)→flush→capture-s
   assert.equal(draft.connection.token, undefined, 'token 不下发到页面');
   assert.equal(draft.connection.server, server);
   const submitted = await ctx.workspace.handle({ type: 'capture-submit', draftId: cid,
-    form: { category: 'AI', notes: '备注', later: false } });
+    form: { category: 'AI', notes: '备注', later: false, pinned: true, scope: '需 VPN',
+      tags: ['搜索', ' 搜索 ', ''], collectionIds: ['group-1', 'group-2'] } });
   assert.equal(submitted.phase, 'local_saved', '本地先行');
   assert.equal(ctx.calls.length, 0, 'submit 阶段未联网');
   await ctx.workspace.flush();
+  const payload = ctx.calls[0].options.body;
+  assert.deepEqual(payload.tags, ['搜索']);
+  assert.deepEqual(payload.collectionIds, ['group-1', 'group-2']);
+  assert.equal(payload.pinned, true);
+  assert.equal(payload.scope, '需 VPN');
   const status = await ctx.workspace.handle({ type: 'capture-status', draftId: cid });
   assert.equal(status.phase, 'complete');
   assert.equal(status.category, 'AI');
