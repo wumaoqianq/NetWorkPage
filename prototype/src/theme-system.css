@@ -154,8 +154,8 @@ body {
   font-weight: 600;
 }
 .nav-item.active .count-badge {
-  background: var(--accent-solid);
-  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green-dark);
   border-color: transparent;
 }
 .secondary-nav, .profile { border-top: 1px solid var(--line); }
@@ -364,18 +364,36 @@ body {
   color: var(--ink);
 }
 .filter-chips > button.selected {
-  background: var(--green-soft);
-  border-color: var(--green-line);
-  color: var(--green-dark);
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--accent-ink);
   font-weight: 600;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-solid) 28%, transparent);
 }
+.filter-chips > button.selected:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-ink);
+}
+.filter-chips .chip-count,
 .chip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   background: var(--surface-hover);
   color: var(--muted);
 }
 .filter-chips > button.selected .chip-count {
-  background: var(--accent-solid);
-  color: var(--accent-ink);
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 .view-toggle {
   background: var(--surface);

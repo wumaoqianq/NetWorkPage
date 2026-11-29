@@ -118,6 +118,12 @@ def commit(request, pk):
             save_site(request.user, item)
             imported += 1
         job.result = {'imported': imported, 'skipped': skipped}
+        if imported > 0:
+            from workspace.social import create_notification
+            create_notification(
+                request.user, 'import_completed', '资料导入完成',
+                f'已成功导入 {imported} 个网站{f"（跳过 {skipped} 个重复项）" if skipped else ""}。',
+            )
         job.save(update_fields=['result'])
         return job.result
 

@@ -11,6 +11,11 @@ function formatTime(iso) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+function shortId(value) {
+  const s = String(value || '');
+  return s.length > 13 ? `${s.slice(0, 8)}…${s.slice(-4)}` : s;
+}
+
 export function MailboxView({ workspace, user, demo = false, initialMailId = null, onCompose, onClearInitialMail }) {
   const [folder, setFolder] = useState('inbox');
   const [query, setQuery] = useState('');
@@ -81,7 +86,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
   }, [initialMailId, openMail, onClearInitialMail]);
 
   if (demo) {
-    return <section className="empty-state"><h3>邮箱收件箱与好友分享在登录正式账号后可用</h3><p>支持好友申请、黑名单、按账号 ID 直投站内信、附件一键收入网站库以及查看/收取提醒。</p></section>;
+    return <section className="empty-state"><h3>通信箱与好友分享在登录正式账号后可用</h3><p>支持好友申请、黑名单、按正式账号 UUID 直投站内信、附件一键收入网站库以及查看/收取提醒。</p></section>;
   }
 
   async function acceptMail(attachmentIndex = null) {
@@ -125,7 +130,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
   async function quickBlock(targetUser) {
     setBusy(true); setError('');
     try {
-      await api.request('/api/blocks', { method: 'POST', body: { target: String(targetUser.accountId || targetUser.id), reason: '从收件箱拉黑' } });
+      await api.request('/api/blocks', { method: 'POST', body: { target: String(targetUser.accountId || targetUser.email), reason: '从通信箱拉黑' } });
       workspace.setToast(`已将 ${targetUser.name} 加入黑名单，后续信件与好友申请将被拦截`);
       if (folder === 'friends') await loadSocial();
     } catch (failure) { setError(failure.message); }
@@ -188,13 +193,14 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
     finally { setBusy(false); }
   }
 
-  const copyMyId = () => navigator.clipboard.writeText(`#${user.accountId || user.id}`).then(() => workspace.setToast(`已复制账号 ID：#${user.accountId || user.id}`)).catch(() => {});
+  const myAccountId = String(user.accountId || user.id || '');
+  const copyMyId = () => navigator.clipboard.writeText(myAccountId).then(() => workspace.setToast('已复制正式账号 ID（UUID）')).catch(() => {});
 
   return <section className="mailbox-shell">
     <div className="mailbox-topbar">
       <div className="mailbox-folders" role="tablist">
         <button type="button" role="tab" aria-selected={folder === 'inbox'} className={folder === 'inbox' ? 'selected' : ''} onClick={() => { setFolder('inbox'); setDetail(null); }}>
-          <Envelope size={16} />收件箱 {workspace.counts.unreadMail > 0 && <span className="pill-badge">{workspace.counts.unreadMail}</span>}
+          <Envelope size={16} />收到的信 {workspace.counts.unreadMail > 0 && <span className="pill-badge">{workspace.counts.unreadMail}</span>}
         </button>
         <button type="button" role="tab" aria-selected={folder === 'starred'} className={folder === 'starred' ? 'selected' : ''} onClick={() => { setFolder('starred'); setDetail(null); }}>
           <Star size={16} />星标
@@ -207,8 +213,8 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
         </button>
       </div>
       <div className="mailbox-right-tools">
-        <button type="button" className="account-id-pill" onClick={copyMyId} title="点击复制我的账号 ID，便于好友添加或直接发信">
-          我的账号 ID <strong>#{user.accountId || user.id}</strong> <Copy size={13} />
+        <button type="button" className="account-id-pill" onClick={copyMyId} title={`点击复制完整正式账号 ID：${myAccountId}`}>
+          账号 ID <strong>{shortId(myAccountId)}</strong> <Copy size={13} />
         </button>
         <button type="button" className="primary-button small-btn" onClick={() => onCompose({ onSent: () => { if (folder === 'sent') void loadMails('sent', query); } })}>
           <PaperPlaneTilt size={15} />写信 / 分享
@@ -220,9 +226,9 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
 
     {folder === 'friends' ? <div className="social-grid">
       <div className="social-card">
-        <div className="social-card-head"><h3><UserPlus size={18} />添加好友</h3><span className="muted small-text">输入账号 ID 或注册邮箱</span></div>
+        <div className="social-card-head"><h3><UserPlus size={18} />添加好友</h3><span className="muted small-text">输入正式账号 UUID 或注册邮箱</span></div>
         <form className="social-form" onSubmit={sendFriendRequest}>
-          <input value={friendTarget} onChange={e => setFriendTarget(e.target.value)} placeholder="账号 ID（如 #2）或邮箱" required />
+          <input value={friendTarget} onChange={e => setFriendTarget(e.target.value)} placeholder="正式账号 UUID 或注册邮箱" required />
           <input value={friendNote} maxLength={200} onChange={e => setFriendNote(e.target.value)} placeholder="附言（选填）" />
           <button type="submit" className="primary-button small-btn" disabled={busy}>发送申请</button>
         </form>
@@ -230,7 +236,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
         {friendsData.incoming.length > 0 && <div className="social-subsection">
           <h4>待处理申请 ({friendsData.incoming.length})</h4>
           {friendsData.incoming.map(req => <div className="social-row" key={req.id}>
-            <div><strong>{req.from.name} <small>#{req.from.accountId}</small></strong><p>{req.from.email}{req.note ? ` · “${req.note}”` : ''}</p></div>
+            <div><strong>{req.from.name} <small title={req.from.accountId}>{shortId(req.from.accountId)}</small></strong><p>{req.from.email}{req.note ? ` · “${req.note}”` : ''}</p></div>
             <div className="social-row-actions">
               <button type="button" className="primary-button small-btn" disabled={busy} onClick={() => respondFriend(req.id, 'accept')}><Check size={14} />同意</button>
               <button type="button" className="secondary-button small-btn" disabled={busy} onClick={() => respondFriend(req.id, 'decline')}><X size={14} />拒绝</button>
@@ -240,11 +246,11 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
 
         <div className="social-subsection">
           <h4>我的好友 ({friendsData.friends.length})</h4>
-          {!friendsData.friends.length ? <p className="muted small-text">还没有好友，可添加好友或直接通过账号 ID 互发站内信。</p>
+          {!friendsData.friends.length ? <p className="muted small-text">还没有好友，可添加好友或直接通过正式账号 ID 互发站内信。</p>
             : friendsData.friends.map(item => <div className="social-row" key={item.friendshipId}>
-              <div><strong>{item.user.name} <small>#{item.user.accountId}</small></strong><p>{item.user.email}</p></div>
+              <div><strong>{item.user.name} <small title={item.user.accountId}>{shortId(item.user.accountId)}</small></strong><p>{item.user.email}</p></div>
               <div className="social-row-actions">
-                <button type="button" className="secondary-button small-btn" onClick={() => onCompose({ recipient: `#${item.user.accountId}` })}><PaperPlaneTilt size={14} />写信</button>
+                <button type="button" className="secondary-button small-btn" onClick={() => onCompose({ recipient: item.user.accountId })}><PaperPlaneTilt size={14} />写信</button>
                 <button type="button" className="text-button danger-text" disabled={busy} onClick={() => removeFriend(item.user.id)}><UserMinus size={14} />移除</button>
               </div>
             </div>)}
@@ -253,7 +259,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
         {friendsData.outgoing.length > 0 && <div className="social-subsection">
           <h4>我发出的申请 ({friendsData.outgoing.length})</h4>
           {friendsData.outgoing.map(req => <div className="social-row" key={req.id}>
-            <div><strong>{req.to.name} <small>#{req.to.accountId}</small></strong><p>等待对方确认 · {formatTime(req.createdAt)}</p></div>
+            <div><strong>{req.to.name} <small title={req.to.accountId}>{shortId(req.to.accountId)}</small></strong><p>等待对方确认 · {formatTime(req.createdAt)}</p></div>
           </div>)}
         </div>}
       </div>
@@ -261,7 +267,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
       <div className="social-card">
         <div className="social-card-head"><h3><Prohibit size={18} />黑名单管理</h3><span className="muted small-text">拦截恶意好友申请与信件投递</span></div>
         <form className="social-form" onSubmit={addBlock}>
-          <input value={blockTarget} onChange={e => setBlockTarget(e.target.value)} placeholder="要拉黑的账号 ID 或邮箱" required />
+          <input value={blockTarget} onChange={e => setBlockTarget(e.target.value)} placeholder="要拉黑的账号 UUID 或邮箱" required />
           <input value={blockReason} maxLength={200} onChange={e => setBlockReason(e.target.value)} placeholder="拉黑备注（选填）" />
           <button type="submit" className="danger-button small-btn" disabled={busy}>加入黑名单</button>
         </form>
@@ -269,7 +275,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
           <h4>已拉黑 ({blocks.length})</h4>
           {!blocks.length ? <p className="muted small-text">黑名单为空。</p>
             : blocks.map(item => <div className="social-row" key={item.user.id}>
-              <div><strong>{item.user.name} <small>#{item.user.accountId}</small></strong><p>{item.reason || '已屏蔽其信件与申请'} · {formatTime(item.createdAt)}</p></div>
+              <div><strong>{item.user.name} <small title={item.user.accountId}>{shortId(item.user.accountId)}</small></strong><p>{item.reason || '已屏蔽其信件与申请'} · {formatTime(item.createdAt)}</p></div>
               <button type="button" className="secondary-button small-btn" disabled={busy} onClick={() => unblock(item.user.id)}>解除拉黑</button>
             </div>)}
         </div>
@@ -283,13 +289,13 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
         </div>
         <div className="mailbox-list">
           {loading && !messages.length ? <p className="muted small-text pad-box">正在加载信件…</p>
-            : !messages.length ? <div className="empty-inline"><p>{folder === 'sent' ? '还没有发送过信件' : folder === 'starred' ? '暂无星标信件' : '收件箱是空的'}</p><small>点击右上角「写信 / 分享」即可给好友或任意账号 ID 发送网站和工作集。</small></div>
+            : !messages.length ? <div className="empty-inline"><p>{folder === 'sent' ? '还没有发送过信件' : folder === 'starred' ? '暂无星标信件' : '通信箱是空的'}</p><small>点击右上角「写信 / 分享」即可给好友或指定账号 UUID 发送网站和工作集。</small></div>
               : messages.map(msg => {
                 const peer = folder === 'sent' ? msg.recipient : msg.sender;
                 const unread = folder !== 'sent' && !msg.readAt;
                 return <div key={msg.id} role="button" tabIndex={0} className={`mail-row ${selectedId === msg.id ? 'active' : ''} ${unread ? 'unread' : ''}`} onClick={() => openMail(msg.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void openMail(msg.id); } }}>
                   <div className="mail-row-top">
-                    <span className="mail-peer">{unread && <i className="unread-dot" />}{peer.name} <small>#{peer.accountId}</small></span>
+                    <span className="mail-peer">{unread && <i className="unread-dot" />}{peer.name} <small title={peer.accountId}>{shortId(peer.accountId)}</small></span>
                     <span className="mail-time">{formatTime(msg.createdAt)}</span>
                   </div>
                   <div className="mail-row-subject">{msg.subject}</div>
@@ -316,7 +322,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
             <div>
               <h2>{detail.subject}</h2>
               <p className="mail-detail-meta">
-                <span>{detail.direction === 'sent' ? `发给 ${detail.recipient.name} (#${detail.recipient.accountId})` : `来自 ${detail.sender.name} (#${detail.sender.accountId})`}</span>
+                <span title={detail.direction === 'sent' ? detail.recipient.accountId : detail.sender.accountId}>{detail.direction === 'sent' ? `发给 ${detail.recipient.name} (${shortId(detail.recipient.accountId)})` : `来自 ${detail.sender.name} (${shortId(detail.sender.accountId)})`}</span>
                 <span>· {formatTime(detail.createdAt)}</span>
                 {detail.direction === 'inbox' && <span>· {detail.isFriendDelivery ? '好友分享' : '非好友按账号 ID 投递'}</span>}
               </p>
@@ -324,7 +330,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
             <div className="mail-detail-actions">
               {detail.direction === 'inbox' && <>
                 <button type="button" className="icon-button" title={detail.starred ? '取消星标' : '加星标'} onClick={() => toggleStar(detail)}><Star size={18} weight={detail.starred ? 'fill' : 'regular'} /></button>
-                <button type="button" className="secondary-button small-btn" onClick={() => onCompose({ recipient: `#${detail.sender.accountId}`, subject: `回复：${detail.subject}` })}><PaperPlaneTilt size={14} />回复</button>
+                <button type="button" className="secondary-button small-btn" onClick={() => onCompose({ recipient: detail.sender.accountId, subject: `回复：${detail.subject}` })}><PaperPlaneTilt size={14} />回复</button>
                 <button type="button" className="text-button danger-text" disabled={busy} onClick={() => quickBlock(detail.sender)}><Prohibit size={14} />拉黑</button>
               </>}
               <button type="button" className="icon-button danger-text" title="删除信件" disabled={busy} onClick={() => deleteMail(detail)}><Trash size={17} /></button>
@@ -332,7 +338,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
           </header>
 
           {detail.deliveryStatus === 'failed' && <div className="mail-status-banner error"><WarningCircle size={18} /><span>发送失败：{detail.failureReason || '对方已拒收'}</span></div>}
-          {detail.direction === 'sent' && detail.deliveryStatus === 'delivered' && <div className="mail-status-banner info"><CheckCircle size={17} /><span>{detail.acceptedAt ? `对方已于 ${formatTime(detail.acceptedAt)} 收取了 ${detail.acceptedCount} 个网站` : detail.readAt ? `对方已于 ${formatTime(detail.readAt)} 查看此信件` : '已成功送达对方收件箱，等待对方查看'}</span></div>}
+          {detail.direction === 'sent' && detail.deliveryStatus === 'delivered' && <div className="mail-status-banner info"><CheckCircle size={17} /><span>{detail.acceptedAt ? `对方已于 ${formatTime(detail.acceptedAt)} 收取了 ${detail.acceptedCount} 个网站` : detail.readAt ? `对方已于 ${formatTime(detail.readAt)} 查看此信件` : '已成功送达对方通信箱，等待对方查看'}</span></div>}
           {detail.direction === 'inbox' && detail.acceptedAt && <div className="mail-status-banner success"><CheckCircle size={17} /><span>你已于 {formatTime(detail.acceptedAt)} 从此信件收取了 {detail.acceptedCount} 个网站</span></div>}
 
           {detail.body && <div className="mail-body preserve-lines">{detail.body}</div>}

@@ -165,6 +165,11 @@ def captures(request):
                 site = endpoint.site
             accepted = list(fields) + (['notes'] if append_notes else [])
             _maybe_enqueue_icon_job(request, site, capture_id, auto_icon)
+            from workspace.social import create_notification
+            create_notification(
+                request.user, 'site_updated', '扩展已更新收藏站',
+                f'已通过浏览器扩展更新「{site.payload["name"]}」的资料。', site_id=site.pk,
+            )
             result = capture_result(site, True, 'updated', accepted, 'preview' in fields, 'icon' in fields)
             store_receipt(request.user, request.device, capture_id, site,
                           request_fingerprint, result, 'preview' in fields, 'icon' in fields)

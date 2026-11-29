@@ -30,8 +30,19 @@ def body(request):
     return value
 
 
+def account_id_of(user):
+    cached = getattr(user, '_cached_account_id', None)
+    if cached:
+        return cached
+    from workspace.library import defaults
+    ws = defaults(user)
+    value = str(ws.public_id)
+    user._cached_account_id = value
+    return value
+
+
 def user_dto(user):
-    return {'id': user.pk, 'accountId': str(user.pk), 'email': user.email, 'name': user.first_name or user.email,
+    return {'id': user.pk, 'accountId': account_id_of(user), 'email': user.email, 'name': user.first_name or user.email,
             'isAdmin': user.is_staff} if user and user.is_authenticated else None
 
 

@@ -74,7 +74,7 @@ export function ComposeMailDialog({ workspace, initialRecipient = '', initialSub
       });
       await workspace.refreshCounts();
       if (res.delivered) {
-        workspace.setToast('信件已发送至对方收件箱');
+        workspace.setToast('信件已发送至对方通信箱');
       } else {
         workspace.setToast('信件发送失败：对方已拒收该信件，详情见「已发送」和通知');
       }
@@ -92,12 +92,12 @@ export function ComposeMailDialog({ workspace, initialRecipient = '', initialSub
     <form className="compose-form" onSubmit={submit}>
       <div className="form-scroll">
         {error && <p className="form-error" role="alert">{error}</p>}
-        <label className="field">收件人（支持好友、非好友账号 ID 或注册邮箱）<span className="required"> *</span>
-          <input value={recipient} onChange={e => setRecipient(e.target.value)} placeholder="例如：#2 或 friend@example.com" required />
+        <label className="field">收件人（支持好友、非好友正式账号 ID 或注册邮箱）<span className="required"> *</span>
+          <input value={recipient} onChange={e => setRecipient(e.target.value)} placeholder="粘贴对方账号 UUID 或注册邮箱" required />
         </label>
         {friends.length > 0 && <div className="compose-friend-chips">
           <span className="muted small-text">快捷选好友：</span>
-          {friends.map(item => <button type="button" key={item.friendshipId} className={`chip-btn ${recipient === `#${item.user.accountId}` || recipient === item.user.email ? 'selected' : ''}`} onClick={() => setRecipient(`#${item.user.accountId}`)}>{item.user.name} <small>#{item.user.accountId}</small></button>)}
+          {friends.map(item => <button type="button" key={item.friendshipId} className={`chip-btn ${recipient === item.user.accountId || recipient === item.user.email ? 'selected' : ''}`} title={item.user.accountId} onClick={() => setRecipient(item.user.accountId)}>{item.user.name} <small>{String(item.user.accountId).slice(0, 8)}…</small></button>)}
         </div>}
         <label className="field">信件主题 <span className="required">*</span>
           <input value={subject} maxLength={160} onChange={e => setSubject(e.target.value)} placeholder="例如：分享几个常用的开发部署工具" required />

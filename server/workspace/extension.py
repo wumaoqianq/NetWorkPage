@@ -66,6 +66,12 @@ def pair(request):
             protocol_version=protocol, last_active_at=timezone.now())
         record.used_at = timezone.now()
         record.save(update_fields=['used_at'])
+        from workspace.social import create_notification
+        ver_note = f'（扩展 v{version}）' if version else ''
+        create_notification(
+            record.owner, 'device_paired', '浏览器扩展已连接',
+            f'设备「{device.name}」{ver_note}已完成配对并接入你的工作台。',
+        )
     return {'token': token, 'user': user_dto(record.owner), 'device': device_dto(device),
             'expiresAt': device.expires_at.isoformat(), 'protocolRange': {'min': 1, 'max': 2}}
 
@@ -77,6 +83,11 @@ def devices(request, pk=None):
     device = owned(Device, request.user, pk)
     device.revoked_at = timezone.now()
     device.save(update_fields=['revoked_at'])
+    from workspace.social import create_notification
+    create_notification(
+        request.user, 'device_revoked', '扩展设备已撤销授权',
+        f'已撤销设备「{device.name}」的访问凭证，该设备无法再写入你的网站库。',
+    )
     return {'deleted': True}
 
 
@@ -112,8 +123,18 @@ def captures(request):
             site = endpoint.site
             if data.get('updateExisting'):
                 site = save_site(request.user, {'version': site.version, 'name': title, 'purpose': purpose}, site)
+                from workspace.social import create_notification
+                create_notification(
+                    request.user, 'site_updated', '扩展已更新收藏站',
+                    f'已通过浏览器扩展更新「{site.payload["name"]}」的资料。', site_id=site.pk,
+                )
         else:
             site = save_site(request.user, {'name': title, 'purpose': purpose, 'inbox': True,
                 'endpoints': [{'url': url, 'label': '默认入口', 'scope': '公网'}]})
+            from workspace.social import create_notification
+            create_notification(
+                request.user, 'site_created', '站内成功新增收藏站',
+                f'已通过浏览器扩展收藏「{site.payload["name"]}」。', site_id=site.pk,
+            )
         CaptureReceipt.objects.create(owner=request.user, device=request.device, client_capture_id=capture_id, site=site)
     return {'site': capture_site_dto(site), 'duplicate': duplicate}

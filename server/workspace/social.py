@@ -6,9 +6,9 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from workspace.http import ApiError, api, body, owned
+from workspace.http import ApiError, account_id_of, api, body, owned
 from workspace.models import (
-    Category, Collection, Endpoint, Friendship, MailMessage, Site, UserBlock, WorkspaceNotification,
+    Category, Collection, Endpoint, Friendship, MailMessage, Site, UserBlock, UserWorkspace, WorkspaceNotification,
 )
 from workspace.validation import normalized_site, safe_url, string_list, text
 
@@ -18,7 +18,7 @@ MAX_ATTACHMENT_SITES = 50
 
 
 def peer_dto(user):
-    return {'id': user.pk, 'accountId': str(user.pk), 'email': user.email, 'name': user.first_name or user.email}
+    return {'id': user.pk, 'accountId': account_id_of(user), 'email': user.email, 'name': user.first_name or user.email}
 
 
 def create_notification(owner, kind, title, description, mail_id='', site_id=''):
@@ -39,8 +39,13 @@ def create_notification(owner, kind, title, description, mail_id='', site_id='')
 def resolve_target_user(identifier):
     raw = text(str(identifier or ''), 200, True)
     cleaned = re.sub(r'^(?:#|id\s*[:：]\s*)', '', raw, flags=re.IGNORECASE).strip()
-    if cleaned.isdigit():
-        return User.objects.filter(pk=int(cleaned), is_active=True).first()
+    try:
+        parsed = uuid.UUID(cleaned)
+    except ValueError:
+        parsed = None
+    if parsed is not None:
+        ws = UserWorkspace.objects.select_related('owner').filter(public_id=parsed, owner__is_active=True).first()
+        return ws.owner if ws else None
     return User.objects.filter(email__iexact=raw, is_active=True).first()
 
 
@@ -240,9 +245,10 @@ def friend_request_create(request):
             item = existing
         else:
             item = Friendship.objects.create(requester=request.user, addressee=target, status='pending', note=note)
+        sender_peer = peer_dto(request.user)
         create_notification(
             target, 'friend_request', '收到新的好友申请',
-            f'{peer_dto(request.user)["name"]}（账号 ID #{request.user.pk}）请求添加你为好友{f"：{note}" if note else ""}。',
+            f'{sender_peer["name"]}（账号 ID：{sender_peer["accountId"]}）请求添加你为好友{f"：{note}" if note else ""}。',
         )
     return {'id': str(item.pk), 'status': 'pending', 'to': peer_dto(target)}
 

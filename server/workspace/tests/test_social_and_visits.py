@@ -104,9 +104,18 @@ class SocialMailAndVisitTests(TestCase):
             'endpoints': [{'id': 'e1', 'label': '官网', 'url': 'https://git.example.com', 'scope': '公网'}],
         }).json()
 
-        # 2. Non-friend direct mail by account ID (#bob.pk)
+        # 2. Non-friend direct mail by formal UUID accountId (raw integer rejected)
+        bob_uuid = self.cb.get('/api/auth/session').json()['user']['accountId']
+        alice_uuid = self.ca.get('/api/auth/session').json()['user']['accountId']
+        self.assertNotEqual(bob_uuid, alice_uuid)
+        uuid.UUID(bob_uuid)  # Must be a valid formal UUID
+        reject_int = self._json(self.ca, 'post', '/api/mail', {
+            'recipient': str(self.bob.pk), 'subject': '数字编号应拒绝', 'body': 'test',
+        })
+        self.assertEqual(reject_int.status_code, 404)
+
         send_res = self._json(self.ca, 'post', '/api/mail', {
-            'recipient': f'#{self.bob.pk}',
+            'recipient': bob_uuid,
             'subject': '分享给你一个好站',
             'body': '试试这个代码托管服务',
             'siteIds': [site['id']],
@@ -136,21 +145,21 @@ class SocialMailAndVisitTests(TestCase):
         bob_notes = self.cb.get('/api/notifications').json()['notifications']
         self.assertTrue(any(n['kind'] == 'site_created' for n in bob_notes))
 
-        # 3. Friend request & accept
-        fr = self._json(self.ca, 'post', '/api/friends/requests', {'target': str(self.bob.pk), 'note': '你好'})
+        # 3. Friend request & accept by UUID
+        fr = self._json(self.ca, 'post', '/api/friends/requests', {'target': bob_uuid, 'note': '你好'})
         self.assertEqual(fr.status_code, 200)
         req_id = fr.json()['id']
         resp = self._json(self.cb, 'post', f'/api/friends/requests/{req_id}/respond', {'action': 'accept'})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(self.ca.get('/api/friends').json()['friends']), 1)
 
-        # 4. Bob blocks Alice -> removes friendship, blocks further mail and notifies Alice of failure
-        blk = self._json(self.cb, 'post', '/api/blocks', {'target': str(self.alice.pk), 'reason': '防骚扰'})
+        # 4. Bob blocks Alice by UUID -> removes friendship, blocks further mail and notifies Alice of failure
+        blk = self._json(self.cb, 'post', '/api/blocks', {'target': alice_uuid, 'reason': '防骚扰'})
         self.assertEqual(blk.status_code, 200)
         self.assertEqual(len(self.ca.get('/api/friends').json()['friends']), 0)
 
         failed = self._json(self.ca, 'post', '/api/mail', {
-            'recipient': str(self.bob.pk), 'subject': '拉黑测试', 'body': '应失败',
+            'recipient': bob_uuid, 'subject': '拉黑测试', 'body': '应失败',
         })
         self.assertEqual(failed.status_code, 200)
         self.assertFalse(failed.json()['delivered'])
@@ -164,3 +173,33 @@ class SocialMailAndVisitTests(TestCase):
         # Mark all read works
         self._json(self.ca, 'post', '/api/notifications/read-all', {})
         self.assertEqual(self.ca.get('/api/notifications').json()['unreadCount'], 0)
+
+    def test_external_events_emit_notifications(self):
+        # Pairing + revoking extension device emits device_paired & device_revoked
+        code = self._json(self.ca, 'post', '/api/extension/pairing-code', {}).json()['code']
+        paired = self._json(Client(), 'post', '/api/extension/pair', {
+            'code': code, 'name': 'Edge 笔记本', 'extensionVersion': '1.11.0', 'protocolVersion': 2,
+        })
+        self.assertEqual(paired.status_code, 200)
+        dev_id = paired.json()['device']['id']
+        notes = self.ca.get('/api/notifications').json()['notifications']
+        self.assertTrue(any(n['kind'] == 'device_paired' and 'Edge 笔记本' in n['description'] for n in notes))
+
+        rev = self._json(self.ca, 'delete', f'/api/extension/devices/{dev_id}')
+        self.assertEqual(rev.status_code, 200)
+        notes = self.ca.get('/api/notifications').json()['notifications']
+        self.assertTrue(any(n['kind'] == 'device_revoked' and 'Edge 笔记本' in n['description'] for n in notes))
+
+        # Creating & revoking public share emits share_created & share_revoked
+        site = self._json(self.ca, 'post', '/api/sites', {
+            'name': '分享测试站',
+            'endpoints': [{'id': 'e1', 'label': '默认入口', 'url': 'https://share-note.example.com', 'scope': '公网'}],
+        }).json()
+        sh = self._json(self.ca, 'post', '/api/enhancements/shares', {'siteId': site['id'], 'expiresInDays': 3})
+        self.assertEqual(sh.status_code, 200)
+        share_id = sh.json()['id']
+        self._json(self.ca, 'delete', f'/api/enhancements/shares/{share_id}')
+        notes = self.ca.get('/api/notifications').json()['notifications']
+        kinds = {n['kind'] for n in notes}
+        self.assertIn('share_created', kinds)
+        self.assertIn('share_revoked', kinds)

@@ -69,6 +69,11 @@ def shares(request):
             snapshot=snapshot,
             source_ids=[str(s.pk) for s in sites], include_accounts=accounts,
             expires_at=timezone.now() + timedelta(days=days))
+        from workspace.social import create_notification
+        create_notification(
+            request.user, 'share_created', '已创建外部限时分享',
+            f'已为「{title}」生成外部只读分享链接（有效期 {days} 天，含 {len(sites)} 个网站）。',
+        )
     return {**share_dto(share), 'token': token, 'url': settings.PUBLIC_URL.rstrip('/') + '/?share=' + token}
 
 
@@ -77,6 +82,11 @@ def revoke(request, pk):
     share = owned(Share, request.user, pk)
     share.revoked_at = timezone.now()
     share.save(update_fields=['revoked_at'])
+    from workspace.social import create_notification
+    create_notification(
+        request.user, 'share_revoked', '已撤销外部限时分享',
+        f'已撤销「{share.snapshot.get("title", "分享链接")}」的外部访问链接。',
+    )
     return {'revoked': True}
 
 

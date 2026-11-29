@@ -1,6 +1,6 @@
 import { Archive, CaretRight, EnvelopeSimple, FolderSimple, House, Stack, Tag, Trash, SquaresFour, X } from '@phosphor-icons/react';
 
-const navigation = [ ['home', '我的工作台', House], ['all', '全部网站', SquaresFour], ['deployments', '我的部署', Stack], ['inbox', '收件箱', EnvelopeSimple], ['collections', '工作集', FolderSimple] ];
+const navigation = [ ['home', '我的工作台', House], ['all', '全部网站', SquaresFour], ['deployments', '我的部署', Stack], ['inbox', '通信箱', EnvelopeSimple], ['collections', '工作集', FolderSimple] ];
 
 export function Sidebar({ view, category, categories = [], counts = {}, user, demo, collapsed = false, drawerOpen = false, onNavigate, inboxCount, onClose, onSettings, onManage }) {
   const item = (key, label, Icon, extra = {}) => <button key={key} type="button" title={label} aria-label={extra.ariaLabel || label} onClick={() => onNavigate(key)} className={`nav-item ${view === key && !category ? 'active' : ''}`} aria-current={view === key && !category ? 'page' : undefined}>

@@ -115,6 +115,11 @@ def register(request):
         user = create_user(data)
         invite.used_at = timezone.now()
         invite.save(update_fields=['used_at'])
+        from workspace.social import create_notification
+        create_notification(
+            invite.created_by, 'invite_used', '邀请注册已完成',
+            f'新用户 {user.email} 已使用你签发的邀请完成注册。',
+        )
     login(request, user)
     return {'user': user_dto(user)}
 
@@ -170,6 +175,11 @@ def change_password(user, password):
     PairingCode.objects.filter(owner=user, used_at=None).update(used_at=timezone.now())
     RecoveryToken.objects.filter(owner=user, used_at=None).update(used_at=timezone.now())
     AuditEvent.objects.create(event='password_changed', subject_id=user.pk)
+    from workspace.social import create_notification
+    create_notification(
+        user, 'security_event', '账号密码已更新',
+        '登录密码已修改，旧会话及已配对的浏览器扩展凭证已自动失效，请重新登录并配对设备。',
+    )
 
 
 @api(['POST'], rate=10)
@@ -188,6 +198,11 @@ def issue_recovery(user, actor_id=None):
     RecoveryToken.objects.filter(owner=user, used_at=None).update(used_at=timezone.now())
     record = RecoveryToken.objects.create(owner=user, token_hash=digest(token), expires_at=timezone.now()+timedelta(minutes=15))
     AuditEvent.objects.create(event='recovery_issued', actor_id=actor_id, subject_id=user.pk)
+    from workspace.social import create_notification
+    create_notification(
+        user, 'security_event', '已生成账号恢复链接',
+        '管理员已为你的账号签发一次性密码恢复链接（15 分钟内有效）。',
+    )
     return {'token': token, 'expiresAt': record.expires_at.isoformat(),
             'url': settings.PUBLIC_URL.rstrip('/') + '/?recover=' + token}
 

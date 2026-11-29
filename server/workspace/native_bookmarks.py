@@ -75,4 +75,10 @@ def import_batch(request):
         ImportJob.objects.create(pk=batch_id, owner=request.user,
             payload={'kind': 'native-bookmark-batch', 'fingerprint': fingerprint},
             result=result, expires_at=timezone.now() + timedelta(days=1))
+        if imported > 0:
+            from workspace.social import create_notification
+            create_notification(
+                request.user, 'import_completed', '浏览器书签导入完成',
+                f'已通过扩展导入 {imported} 个网站{f"（跳过 {skipped} 个重复项）" if skipped else ""}。',
+            )
     return result

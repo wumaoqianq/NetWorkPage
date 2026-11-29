@@ -23,10 +23,11 @@ def preview_dto(asset):
 
 def defaults(user):
     with transaction.atomic():
-        _, created = UserWorkspace.objects.get_or_create(owner=user)
+        ws, created = UserWorkspace.objects.get_or_create(owner=user)
         if created:
             Category.objects.bulk_create([Category(owner=user, name=name) for name in ['图片与视频', '开发工具', '办公协作']])
             Collection.objects.bulk_create([Collection(owner=user, name=name) for name in ['开发与发布', '图片与素材']])
+        return ws
 
 
 def icon_dto(asset):

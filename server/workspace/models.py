@@ -17,6 +17,7 @@ class SetupState(models.Model):
 
 class UserWorkspace(models.Model):
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
 
 class Collection(Owned):

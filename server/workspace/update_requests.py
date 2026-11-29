@@ -82,11 +82,22 @@ def _write(phase, **details):
     upgrade.atomic_json(RUNTIME / 'status.json', {'phase': phase, 'at': time.time(), **details})
 
 
+def _notify_admins(title, description):
+    try:
+        from django.contrib.auth import get_user_model
+        from workspace.social import create_notification
+        for admin in get_user_model().objects.filter(is_staff=True, is_active=True):
+            create_notification(admin, 'system_update', title, description)
+    except Exception:
+        pass
+
+
 def process():
     import pwd
 
     account = pwd.getpwnam('website-workspace')
     directory = os.open(inbox(), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    action, version = '', ''
     try:
         request = _read_request(directory, account.pw_uid)
         action, version, current = request['action'], request['version'], request['current']
@@ -107,12 +118,17 @@ def process():
         else:
             upgrade.apply(version)
             _write('complete', version=version, current=current)
+            _notify_admins('系统在线更新已完成', f'工作台已从 {current} 成功升级至 {version}。')
     except FileNotFoundError as exc:
         if exc.filename != REQUEST_NAME:
             _write('failed', message='缺少更新所需文件，请检查服务器日志。')
+            if action == 'apply':
+                _notify_admins('系统在线更新失败', f'升级至 {version or "目标版本"} 未完成，请检查服务器日志。')
             raise
     except Exception:
         _write('failed', message='更新操作未完成，请查看最近阶段和服务器日志。')
+        if action == 'apply':
+            _notify_admins('系统在线更新失败', f'升级至 {version or "目标版本"} 未完成，请检查服务器日志与升级状态。')
         raise
     finally:
         try:
