@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowSquareOut, CheckCircle, List, MagnifyingGlass, Plus, SidebarSimple, SquaresFour, X } from '@phosphor-icons/react';
+import { api } from './api.js';
 import { viewMeta } from './data.js';
 import { buildCategoryChips, filterSites, getDefaultEndpoint } from './model.js';
 import { resolveSidebarLayout } from './layout.js';
@@ -34,6 +35,11 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
   const workspace = useWorkspace({ demo });
   const { theme, setTheme } = useTheme({ user, demo, onUserUpdate, onError: workspace.setToast });
   const extensionPresence = useExtensionPresence(!demo);
+  const [extensionRelease, setExtensionRelease] = useState(null);
+  useEffect(() => {
+    if (demo) return;
+    api.request('/api/extension/release').then(setExtensionRelease).catch(() => {});
+  }, [demo]);
   const cardPreferences = useCardPreferences({ user, demo, onError: workspace.setToast });
   const layout = useLayoutPreferences({ user, demo, onError: workspace.setToast });
   const viewport = useViewport();
@@ -159,7 +165,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
         <div className="hero-copy workspace-heading"><h1>{title}</h1><p>{subtitle}</p>{!demo && view === 'collections' && <div className="collection-actions"><button className="secondary-button" onClick={() => setSettings('collections')}><Plus size={16} />新建 / 管理工作集</button>{collection && <button className="primary-button" onClick={() => setMemberGroup(workspace.collections.find(group => group.id === collection))}>选择成员</button>}</div>}{collection && <button type="button" className="text-button" onClick={() => setCollection('')}>返回所有工作集</button>}</div>
         {view === 'inbox' ? <MailboxView workspace={workspace} user={user} demo={demo} initialMailId={initialMailId} onClearInitialMail={() => setInitialMailId(null)} onCompose={opts => setComposeState(opts || {})} /> : <>
           {!demo && view === 'home' && !query && <OrganizeShortcuts categories={workspace.categories.length} collections={workspace.collections} onSelect={setSettings} onCollection={id => { navigate('collections'); setCollection(id); }} />}
-          <ExtensionInstallNotice visible={!demo && view === 'home'} presence={extensionPresence} onGuide={guide} />
+          <ExtensionInstallNotice visible={!demo && view === 'home'} presence={extensionPresence} release={extensionRelease} onGuide={guide} />
           <div className="search-field"><MagnifyingGlass size={20} /><input ref={search} value={query} onChange={event => { setQuery(event.target.value); if (event.target.value && chip !== '全部') setChip('全部'); }} onKeyDown={event => { if (event.key === 'Escape' && query && !modalManager.hasOpen()) { event.stopPropagation(); setQuery(''); } }} aria-label="搜索网站" placeholder="搜索名称、简介、备注、别名或标签" />{query ? <button type="button" className="icon-button" aria-label="清空搜索" onClick={() => setQuery('')}><X size={18} /></button> : <kbd>Ctrl&nbsp;K</kbd>}</div>
           {!isCollectionOverview && <div className="filter-toolbar">
             <div className="filter-chips-wrap"><div className="filter-chips" role="group" aria-label="按分类筛选">

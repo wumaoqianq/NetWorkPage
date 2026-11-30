@@ -65,6 +65,8 @@ def build_extension(root, run_checks=False):
         release['releaseNotes'] = '修复站内 ZIP 下载；工作台可检测当前浏览器是否启用扩展，不读取配对信息。旧版请在原目录覆盖并重新加载，刷新工作台后再检测。收藏、截图、图标和离线队列沿用原有流程。'
     elif version == '1.11.0':
         release['releaseNotes'] = '1.11.0：扩展主表单顶层明确拆分网站分类（单选）与加入工作集（多选），支持收入「我的部署」、置顶、入口名称、首页地址、别名及账号说明等全字段配置；配合工作台新版主题、邮箱收件箱与访问统计使用。'
+    elif version == '1.12.0':
+        release['releaseNotes'] = '1.12.0：支持网页端一键自动配对（自动带入当前站点地址与一次性配对码并打开配对确认页）、支持配合网页一键安装/原地更新助手快速部署与刷新更新，并在工作台发现新版扩展时主动提示升级。'
     manifest_path = extension / 'release.json'
     pending_manifest = extension / '.release.json.pending'
     pending_manifest.write_text(json.dumps(release, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

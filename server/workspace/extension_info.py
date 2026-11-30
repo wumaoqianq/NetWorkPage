@@ -10,6 +10,11 @@ from workspace.media import quota_used
 from workspace.models import Category, Collection
 
 
+def _safe_store_url(value):
+    url = str(value or '').strip()
+    return url if url.startswith('https://') and len(url) <= 500 else ''
+
+
 @csrf_exempt
 @api(['GET'], public=True, rate=60)
 def release(request):
@@ -20,7 +25,16 @@ def release(request):
         raise ApiError('扩展发行清单尚未准备好', 'extension_unavailable', 503)
     allowed = {'version', 'releasedAt', 'sizeBytes', 'sha256', 'downloadPath',
                'minBrowserVersion', 'protocolRange', 'releaseNotes'}
-    return {key: value for key, value in data.items() if key in allowed}
+    payload = {key: value for key, value in data.items() if key in allowed}
+    payload['stores'] = {
+        'edge': _safe_store_url(getattr(settings, 'EXTENSION_EDGE_STORE_URL', '')),
+        'chrome': _safe_store_url(getattr(settings, 'EXTENSION_CHROME_STORE_URL', '')),
+    }
+    payload['installers'] = {
+        'windows': '/downloads/install-extension-windows.cmd',
+        'macos': '/downloads/install-extension-macos.command',
+    }
+    return payload
 
 
 @csrf_exempt

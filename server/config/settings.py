@@ -66,6 +66,8 @@ ALLOW_LOCAL_SETUP = env.bool('ALLOW_LOCAL_SETUP', default=False)
 RATE_LIMIT_ENABLED = env.bool('RATE_LIMIT_ENABLED', default=True)
 FRONTEND_ROOT = BASE_DIR / 'prototype' / 'dist' / 'client'
 PUBLIC_URL = env('PUBLIC_URL', default='')
+EXTENSION_EDGE_STORE_URL = env('EXTENSION_EDGE_STORE_URL', default='')
+EXTENSION_CHROME_STORE_URL = env('EXTENSION_CHROME_STORE_URL', default='')
 LOGGING = {'version': 1, 'disable_existing_loggers': False,
            'handlers': {'null': {'class': 'logging.NullHandler'}},
            'loggers': {name: {'handlers': ['null'], 'propagate': False} for name in ['django.server', 'django.request', 'django.security.csrf']}}

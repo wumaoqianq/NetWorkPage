@@ -1,12 +1,14 @@
 from django.urls import path, re_path, include
 from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social, mail_files
 from workspace.frontend import frontend
-from workspace.downloads import extension_zip
+from workspace.downloads import extension_zip, installer_windows, installer_macos
 from workspace.native_bookmarks import import_batch
 
 urlpatterns = [
     path('downloads/website-workspace-extension.zip', extension_zip),
     re_path(r'^downloads/website-workspace-extension-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)\.zip$', extension_zip),
+    path('downloads/install-extension-windows.cmd', installer_windows),
+    path('downloads/install-extension-macos.command', installer_macos),
     path('api/enhancements/', include('enhancements.urls')),
     path('api/auth/session', identity.session),
     path('api/auth/setup', identity.setup),

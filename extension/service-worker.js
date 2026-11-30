@@ -134,7 +134,28 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === SYNC_ALARM) scheduleSync();
 });
+function isTrustedWebOrigin(origin) {
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol === 'https:' && ['wumaoqian.top', 'www.wumaoqian.top'].includes(parsed.hostname)) return true;
+    if (parsed.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(parsed.hostname)) return true;
+  } catch { /* invalid origin */ }
+  return false;
+}
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === 'web-pair-handoff') {
+    if (sender.id !== chrome.runtime.id || !sender.tab || !isTrustedWebOrigin(sender.origin || '') ||
+        message.server !== sender.origin || typeof message.code !== 'string' || !/^[A-Za-z0-9_-]{6,64}$/.test(message.code)) {
+      respond({ ok: false, error: '不受信任的配对来源' });
+      return false;
+    }
+    const pending = { server: sender.origin, code: message.code, expiresAt: Date.now() + 5 * 60 * 1000 };
+    const sessionArea = chrome.storage.session || chrome.storage.local;
+    sessionArea.set({ pendingWebPair: pending })
+      .then(() => chrome.tabs.create({ url: chrome.runtime.getURL('options.html?autopair=1') }))
+      .then(() => respond({ ok: true }), err => respond({ ok: false, error: err?.message || '打开扩展配对页失败' }));
+    return true;
+  }
   if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
   const task = () => {
     if (message.type === 'capture-open') return entry.openForPopup(message.tab || {});

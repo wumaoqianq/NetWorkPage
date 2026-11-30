@@ -39,3 +39,30 @@ class ExtensionDownloadTests(TestCase):
                 self.assertIn(name, names)
             self.assertIn(manifest['background']['service_worker'], names)
             self.assertTrue(all(not name.startswith(('.env', 'tests/', 'node_modules/')) for name in names))
+
+    def test_one_click_installers_and_store_metadata(self):
+        from django.test import override_settings
+
+        with override_settings(
+            PUBLIC_URL='https://wumaoqian.top',
+            EXTENSION_EDGE_STORE_URL='https://microsoftedge.microsoft.com/addons/detail/test',
+            EXTENSION_CHROME_STORE_URL='http://insecure.example.com/ignored',
+        ):
+            rel = self.client.get('/api/extension/release').json()
+            self.assertEqual(rel['stores']['edge'], 'https://microsoftedge.microsoft.com/addons/detail/test')
+            self.assertEqual(rel['stores']['chrome'], '')
+            self.assertEqual(rel['installers']['windows'], '/downloads/install-extension-windows.cmd')
+            self.assertEqual(rel['installers']['macos'], '/downloads/install-extension-macos.command')
+
+            win = self.client.get('/downloads/install-extension-windows.cmd?browser=chrome')
+            self.assertEqual(win.status_code, 200)
+            win_text = win.content.decode('utf-8-sig')
+            self.assertIn('https://wumaoqian.top/downloads/website-workspace-extension.zip', win_text)
+            self.assertIn(rel['sha256'], win_text)
+            self.assertIn('chrome://extensions', win_text)
+
+            mac = self.client.get('/downloads/install-extension-macos.command')
+            self.assertEqual(mac.status_code, 200)
+            mac_text = mac.content.decode('utf-8')
+            self.assertIn('https://wumaoqian.top/downloads/website-workspace-extension.zip', mac_text)
+            self.assertIn(rel['sha256'], mac_text)

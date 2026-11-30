@@ -131,6 +131,22 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 void send({ type: 'status' }).then(render).catch(error => showMessage(error.message, true));
 
+if (new URLSearchParams(location.search).get('autopair') === '1') {
+  const sessionArea = chrome.storage.session || chrome.storage.local;
+  void sessionArea.get('pendingWebPair').then(async stored => {
+    const pending = stored?.pendingWebPair;
+    await sessionArea.remove('pendingWebPair');
+    if (!pending || !pending.server || !pending.code || Date.now() > Number(pending.expiresAt || 0)) {
+      showMessage('网页传入的一次性配对信息已过期，请在工作台重新点击「一键连接扩展」。', true);
+      return;
+    }
+    $('#server').value = pending.server;
+    $('#code').value = pending.code;
+    showMessage(`已自动填入来自 ${pending.server} 的一次性配对码，请点击下方「授权此服务器并连接」一键完成配对。`);
+    $('#pair').focus();
+  }).catch(() => {});
+}
+
 $('#check-release').addEventListener('click', async () => {
   try { const release = await send({ type: 'release' });
     $('#release-status').textContent = `当前版本 ${release.currentVersion} / 可用版本 ${release.version}；检查时间 ${new Date(release.checkedAt).toLocaleString('zh-CN')}`;
