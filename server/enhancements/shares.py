@@ -1,17 +1,26 @@
-"""快照只有白名单公开字段；原资料失效时整份分享返回 404。"""
-import secrets
+"""快照只有白名单公开字段；原资料失效时整份分享返回 404；受控输出站点 Logo 与截图预览。"""
 import json
+import secrets
 from datetime import timedelta
+from pathlib import Path
+from urllib.parse import quote
 from django.conf import settings
 from django.db import transaction
+from django.http import FileResponse
 from django.utils import timezone
 from workspace.http import api, body, owned, ApiError, digest
-from workspace.models import Site, Collection
+from workspace.media import media_path
+from workspace.models import Site, Collection, SiteIconAsset, PreviewAsset
 from enhancements.models import Share
 
 
 def visible(site):
     return not site.payload.get('deleted') and not site.payload.get('archived')
+
+
+def _public_origin(request):
+    configured = (settings.PUBLIC_URL or '').strip().rstrip('/')
+    return configured if configured else request.build_absolute_uri('/').rstrip('/')
 
 
 def public_site(site, accounts):
@@ -74,7 +83,7 @@ def shares(request):
             request.user, 'share_created', '已创建外部限时分享',
             f'已为「{title}」生成外部只读分享链接（有效期 {days} 天，含 {len(sites)} 个网站）。',
         )
-    return {**share_dto(share), 'token': token, 'url': settings.PUBLIC_URL.rstrip('/') + '/?share=' + token}
+    return {**share_dto(share), 'token': token, 'url': _public_origin(request) + '/?share=' + token}
 
 
 @api(['DELETE'])
@@ -90,13 +99,104 @@ def revoke(request, pk):
     return {'revoked': True}
 
 
+def _valid_public_share(token):
+    share = Share.objects.filter(
+        token_hash=digest(token), revoked_at=None, expires_at__gt=timezone.now(), owner__is_active=True,
+    ).first()
+    if not share:
+        raise ApiError('分享不存在、已失效或已撤销', 'not_found', 404)
+    sites = list(Site.objects.filter(owner=share.owner, pk__in=share.source_ids))
+    valid = len(sites) == len(share.source_ids) and all(visible(s) for s in sites)
+    valid = valid and (share.snapshot['kind'] != 'collection' or share.collection_id is not None)
+    if not valid:
+        raise ApiError('分享不存在、已失效或已撤销', 'not_found', 404)
+    return share
+
+
 @api(['GET'], public=True, rate=60)
 def public_share(request, token):
-    share = Share.objects.filter(token_hash=digest(token), revoked_at=None, expires_at__gt=timezone.now(), owner__is_active=True).first()
-    if share:
-        sites = list(Site.objects.filter(owner=share.owner, pk__in=share.source_ids))
-        valid = len(sites) == len(share.source_ids) and all(visible(s) for s in sites)
-        valid = valid and (share.snapshot['kind'] != 'collection' or share.collection_id is not None)
-        if valid:
-            return {**share.snapshot, 'expiresAt': share.expires_at.isoformat()}
-    raise ApiError('分享不存在、已失效或已撤销', 'not_found', 404)
+    share = _valid_public_share(token)
+    root = Path(settings.MEDIA_ROOT)
+    source_ids = [str(sid) for sid in (share.source_ids or [])]
+    icons = {}
+    for icon in SiteIconAsset.objects.filter(owner=share.owner, site_id__in=source_ids):
+        try:
+            if media_path(root, icon.storage_key).is_file():
+                icons[str(icon.site_id)] = icon
+        except ApiError:
+            pass
+    previews = {}
+    for prev in PreviewAsset.objects.filter(owner=share.owner, site_id__in=source_ids):
+        try:
+            if media_path(root, prev.storage_key).is_file() and media_path(root, prev.thumbnail_key).is_file():
+                previews[str(prev.site_id)] = prev
+        except ApiError:
+            pass
+
+    safe_token = quote(token, safe='')
+    enriched_sites = []
+    for idx, entry in enumerate(share.snapshot.get('sites', [])):
+        sid = source_ids[idx] if idx < len(source_ids) else ''
+        icon_asset = icons.get(sid)
+        prev_asset = previews.get(sid)
+        presentation = {
+            'icon': {
+                'present': True,
+                'url': f'/api/enhancements/public/shares/{safe_token}/sites/{idx}/icon',
+                'revision': icon_asset.revision,
+            } if icon_asset else {'present': False},
+            'preview': {
+                'present': True,
+                'thumbUrl': f'/api/enhancements/public/shares/{safe_token}/sites/{idx}/preview?variant=thumb',
+                'fullUrl': f'/api/enhancements/public/shares/{safe_token}/sites/{idx}/preview?variant=full',
+                'width': prev_asset.width,
+                'height': prev_asset.height,
+                'revision': prev_asset.revision,
+            } if prev_asset else {'present': False},
+        }
+        enriched_sites.append({**entry, 'presentation': presentation})
+
+    return {
+        'title': share.snapshot['title'],
+        'kind': share.snapshot['kind'],
+        'sites': enriched_sites,
+        'expiresAt': share.expires_at.isoformat(),
+    }
+
+
+@api(['GET'], public=True, rate=240)
+def public_share_icon(request, token, index):
+    share = _valid_public_share(token)
+    source_ids = share.source_ids or []
+    if index < 0 or index >= len(source_ids):
+        raise ApiError('图标不存在', 'not_found', 404)
+    asset = SiteIconAsset.objects.filter(owner=share.owner, site_id=source_ids[index]).first()
+    if not asset:
+        raise ApiError('图标不存在', 'not_found', 404)
+    path = media_path(settings.MEDIA_ROOT, asset.storage_key)
+    if not path.is_file():
+        raise ApiError('图标文件不存在', 'not_found', 404)
+    response = FileResponse(path.open('rb'), content_type=asset.mime or 'image/webp')
+    response['Cache-Control'] = 'public, max-age=300'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@api(['GET'], public=True, rate=240)
+def public_share_preview(request, token, index):
+    share = _valid_public_share(token)
+    source_ids = share.source_ids or []
+    if index < 0 or index >= len(source_ids):
+        raise ApiError('截图不存在', 'not_found', 404)
+    asset = PreviewAsset.objects.filter(owner=share.owner, site_id=source_ids[index]).first()
+    if not asset:
+        raise ApiError('截图不存在', 'not_found', 404)
+    variant = request.GET.get('variant', 'thumb')
+    key = asset.storage_key if variant == 'full' else asset.thumbnail_key
+    path = media_path(settings.MEDIA_ROOT, key)
+    if not path.is_file():
+        raise ApiError('截图文件不存在', 'not_found', 404)
+    response = FileResponse(path.open('rb'), content_type=asset.mime or 'image/webp')
+    response['Cache-Control'] = 'public, max-age=300'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response

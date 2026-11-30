@@ -1,14 +1,19 @@
 """好友关系、黑名单、邮箱风格站内分享信件与统一站内通知。"""
 import re
 import uuid
+from pathlib import Path
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
+from django.http import FileResponse
 from django.utils import timezone
 
 from workspace.http import ApiError, account_id_of, api, body, owned
+from workspace.media import media_path, publish_images, quota_used
 from workspace.models import (
-    Category, Collection, Endpoint, Friendship, MailMessage, Site, UserBlock, UserWorkspace, WorkspaceNotification,
+    Category, Collection, Endpoint, Friendship, MailMessage, PreviewAsset, Site, SiteIconAsset,
+    UserBlock, UserWorkspace, WorkspaceNotification,
 )
 from workspace.validation import normalized_site, safe_url, string_list, text
 
@@ -69,12 +74,14 @@ def is_blocked(owner, target):
 def _site_snapshot(site, include_notes=False, include_accounts=False):
     payload = site.payload or {}
     snap = {
+        'sourceSiteId': str(site.pk),
         'name': payload.get('name', ''),
         'purpose': payload.get('purpose', ''),
         'description': payload.get('description', ''),
         'homepageUrl': payload.get('homepageUrl', ''),
         'category': payload.get('category', ''),
         'kind': payload.get('kind', 'external'),
+        'icon': payload.get('icon', ''),
         'tags': list(payload.get('tags', [])),
         'aliases': list(payload.get('aliases', [])),
         'endpoints': [
@@ -128,6 +135,132 @@ def _sanitize_bundle_sites(raw_sites):
     return result
 
 
+def _enrich_mail_attachments(message):
+    attachments = message.attachments or []
+    source_ids = set()
+    for att in attachments:
+        if att.get('type') == 'site':
+            if att.get('sourceSiteId'):
+                source_ids.add(str(att['sourceSiteId']))
+        else:
+            for s in att.get('sites') or []:
+                if isinstance(s, dict) and s.get('sourceSiteId'):
+                    source_ids.add(str(s['sourceSiteId']))
+
+    icons_by_site = {}
+    previews_by_site = {}
+    if source_ids:
+        root = Path(settings.MEDIA_ROOT)
+        for icon in SiteIconAsset.objects.filter(owner_id=message.sender_id, site_id__in=source_ids):
+            try:
+                if media_path(root, icon.storage_key).is_file():
+                    icons_by_site[str(icon.site_id)] = icon
+            except ApiError:
+                pass
+        for prev in PreviewAsset.objects.filter(owner_id=message.sender_id, site_id__in=source_ids):
+            try:
+                if media_path(root, prev.storage_key).is_file() and media_path(root, prev.thumbnail_key).is_file():
+                    previews_by_site[str(prev.site_id)] = prev
+            except ApiError:
+                pass
+
+    def decorate_site(entry, att_idx, site_idx):
+        sid = str(entry.get('sourceSiteId') or '')
+        cleaned = {k: v for k, v in entry.items() if k != 'sourceSiteId'}
+        icon_asset = icons_by_site.get(sid)
+        prev_asset = previews_by_site.get(sid)
+        icon_url = f'/api/mail/{message.pk}/media/{att_idx}/{site_idx}/icon' if icon_asset else ''
+        prev_thumb = f'/api/mail/{message.pk}/media/{att_idx}/{site_idx}/preview?variant=thumb' if prev_asset else ''
+        prev_full = f'/api/mail/{message.pk}/media/{att_idx}/{site_idx}/preview?variant=full' if prev_asset else ''
+        cleaned['presentation'] = {
+            'icon': {'present': bool(icon_asset), 'url': icon_url, 'revision': icon_asset.revision} if icon_asset else {'present': False},
+            'preview': {
+                'present': bool(prev_asset),
+                'thumbUrl': prev_thumb,
+                'fullUrl': prev_full,
+                'width': prev_asset.width,
+                'height': prev_asset.height,
+                'revision': prev_asset.revision,
+            } if prev_asset else {'present': False},
+        }
+        return cleaned
+
+    enriched = []
+    for att_idx, att in enumerate(attachments):
+        if att.get('type') == 'site':
+            enriched.append(decorate_site(att, att_idx, 0))
+        else:
+            copied = {k: v for k, v in att.items() if k != 'sites'}
+            copied['sites'] = [decorate_site(s, att_idx, s_idx) for s_idx, s in enumerate(att.get('sites') or []) if isinstance(s, dict)]
+            enriched.append(copied)
+    return enriched
+
+
+def _clone_site_media(sender_id, source_site_id, recipient, dest_site, dest_endpoints):
+    """将发件人站点的 Logo 与截图独立复制到收件人自己的媒体目录，确保删除互不影响。"""
+    if not source_site_id:
+        return
+    root = Path(settings.MEDIA_ROOT)
+    # 1. 复制网站图标
+    icon_src = SiteIconAsset.objects.filter(owner_id=sender_id, site_id=source_site_id).first()
+    if icon_src:
+        try:
+            src_path = media_path(root, icon_src.storage_key)
+            if src_path.is_file():
+                raw = src_path.read_bytes()
+                from workspace.icons import icon_quota_used, publish_icon
+                if icon_quota_used(recipient) + len(raw) <= settings.ICON_QUOTA_BYTES:
+                    new_key = publish_icon(recipient.pk, raw)
+                    SiteIconAsset.objects.create(
+                        owner=recipient,
+                        site=dest_site,
+                        storage_key=new_key,
+                        mime=icon_src.mime,
+                        width=icon_src.width,
+                        height=icon_src.height,
+                        bytes=len(raw),
+                        source_url=icon_src.source_url or (dest_endpoints[0]['url'] if dest_endpoints else ''),
+                        source_fingerprint=icon_src.source_fingerprint,
+                    )
+        except Exception:
+            pass
+    # 2. 复制网站截图（全图 + 缩略图）
+    prev_src = PreviewAsset.objects.filter(owner_id=sender_id, site_id=source_site_id).first()
+    if prev_src:
+        try:
+            full_path = media_path(root, prev_src.storage_key)
+            thumb_path = media_path(root, prev_src.thumbnail_key)
+            if full_path.is_file() and thumb_path.is_file():
+                full_raw = full_path.read_bytes()
+                thumb_raw = thumb_path.read_bytes()
+                if quota_used(recipient) + len(full_raw) + len(thumb_raw) <= settings.PREVIEW_QUOTA_BYTES:
+                    keys = publish_images(recipient.pk, {
+                        'full': {'content': full_raw},
+                        'thumb': {'content': thumb_raw},
+                    })
+                    PreviewAsset.objects.create(
+                        owner=recipient,
+                        site=dest_site,
+                        storage_key=keys['full'],
+                        thumbnail_key=keys['thumb'],
+                        mime=prev_src.mime,
+                        width=prev_src.width,
+                        height=prev_src.height,
+                        bytes=len(full_raw),
+                        thumbnail_bytes=len(thumb_raw),
+                        source_endpoint_id=dest_endpoints[0]['id'] if dest_endpoints else '',
+                        source_url=prev_src.source_url or (dest_endpoints[0]['url'] if dest_endpoints else ''),
+                        homepage_url=prev_src.homepage_url,
+                        page_kind=prev_src.page_kind,
+                        user_confirmed_homepage=prev_src.user_confirmed_homepage,
+                        captured_at=prev_src.captured_at,
+                        stale=False,
+                        source_fingerprint=prev_src.source_fingerprint,
+                    )
+        except Exception:
+            pass
+
+
 def mail_dto(message, viewer, include_body=False):
     is_sender = message.sender_id == viewer.pk
     attachments = message.attachments or []
@@ -155,7 +288,7 @@ def mail_dto(message, viewer, include_body=False):
     }
     if include_body:
         data['body'] = message.body
-        data['attachments'] = attachments
+        data['attachments'] = _enrich_mail_attachments(message)
     return data
 
 
@@ -576,6 +709,7 @@ def mail_accept(request, pk):
                     'notes': text(item.get('notes', ''), 2000),
                     'category': cat_name,
                     'kind': 'selfhosted' if item.get('kind') == 'selfhosted' else 'external',
+                    'icon': text(item.get('icon', ''), 40),
                     'tags': item.get('tags', []),
                     'aliases': item.get('aliases', []),
                     'collections': col_ids,
@@ -584,6 +718,7 @@ def mail_accept(request, pk):
                     'inbox': False,
                 }
                 site = save_site(request.user, site_data)
+                _clone_site_media(msg.sender_id, item.get('sourceSiteId'), request.user, site, clean_eps)
                 for ep in clean_eps:
                     existing_urls.add(ep['url'])
                 imported.append(site)
@@ -614,6 +749,50 @@ def mail_accept(request, pk):
         'createdCollections': created_collections,
         'mail': mail_dto(msg, request.user, include_body=True),
     }
+
+
+@api(['GET'], rate=300)
+def mail_media(request, pk, att_idx, site_idx, kind):
+    """为信件发件人或收件人安全返回信件附件中网站的 Logo 或截图。"""
+    if kind not in ('icon', 'preview'):
+        raise ApiError('媒体类型不支持', 'not_found', 404)
+    msg = _get_mail_for_user(request.user, pk)
+    attachments = msg.attachments or []
+    if att_idx < 0 or att_idx >= len(attachments):
+        raise ApiError('附件不存在', 'not_found', 404)
+    att = attachments[att_idx]
+    if att.get('type') == 'site':
+        if site_idx != 0:
+            raise ApiError('网站条目不存在', 'not_found', 404)
+        entry = att
+    else:
+        sites = att.get('sites') or []
+        if site_idx < 0 or site_idx >= len(sites):
+            raise ApiError('网站条目不存在', 'not_found', 404)
+        entry = sites[site_idx]
+    source_site_id = entry.get('sourceSiteId') if isinstance(entry, dict) else None
+    if not source_site_id:
+        raise ApiError('媒体不存在', 'not_found', 404)
+
+    root = Path(settings.MEDIA_ROOT)
+    if kind == 'icon':
+        asset = SiteIconAsset.objects.filter(owner_id=msg.sender_id, site_id=source_site_id).first()
+        if not asset:
+            raise ApiError('图标不存在', 'not_found', 404)
+        path = media_path(root, asset.storage_key)
+    else:
+        asset = PreviewAsset.objects.filter(owner_id=msg.sender_id, site_id=source_site_id).first()
+        if not asset:
+            raise ApiError('截图不存在', 'not_found', 404)
+        variant = request.GET.get('variant', 'thumb')
+        key = asset.storage_key if variant == 'full' else asset.thumbnail_key
+        path = media_path(root, key)
+    if not path.is_file():
+        raise ApiError('媒体文件已失效', 'not_found', 404)
+    response = FileResponse(path.open('rb'), content_type=asset.mime or 'image/webp')
+    response['Cache-Control'] = 'private, max-age=300'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @api(['GET'], rate=120)

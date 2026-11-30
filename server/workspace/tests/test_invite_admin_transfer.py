@@ -250,3 +250,69 @@ class InviteAdminAndFullSiteTransferTests(ApiTest):
         c_b = Client()
         c_b.force_login(restored_b)
         self.assertEqual(c_b.get('/api/auth/session').json()['user']['theme'], 'sakura')
+
+    def test_mail_share_preserves_and_clones_site_logo_and_screenshot(self):
+        import tempfile
+        from pathlib import Path
+        from django.test import override_settings
+        from django.utils import timezone
+        from workspace.models import SiteIconAsset, PreviewAsset
+        from workspace.icons import publish_icon
+        from workspace.media import publish_images
+
+        with tempfile.TemporaryDirectory() as media_dir:
+            with override_settings(MEDIA_ROOT=Path(media_dir)):
+                site_dto = self.site(name='带图分享站', url='https://with-media.example.com')
+                src_site = Site.objects.get(pk=site_dto['id'])
+                icon_key = publish_icon(self.a.pk, b'RIFF0000WEBPVP8 mailicon')
+                SiteIconAsset.objects.create(
+                    owner=self.a, site=src_site, storage_key=icon_key,
+                    mime='image/webp', width=64, height=64, bytes=24, source_url='https://with-media.example.com',
+                )
+                keys = publish_images(self.a.pk, {
+                    'full': {'content': b'RIFF0000WEBPVP8 mailfull'},
+                    'thumb': {'content': b'RIFF0000WEBPVP8 mailthumb'},
+                })
+                PreviewAsset.objects.create(
+                    owner=self.a, site=src_site, storage_key=keys['full'], thumbnail_key=keys['thumb'],
+                    mime='image/webp', width=960, height=540, bytes=24, thumbnail_bytes=25,
+                    source_endpoint_id='ep1', source_url='https://with-media.example.com', page_kind='page',
+                    captured_at=timezone.now(), source_fingerprint='fp-mail',
+                )
+                sent = self.send('/api/mail', {
+                    'recipient': account_id_of(self.b),
+                    'subject': '分享带Logo和截图的站点',
+                    'body': '请查收',
+                    'siteIds': [str(src_site.pk)],
+                })
+                self.assertEqual(sent.status_code, 200)
+                mail_id = sent.json()['mail']['id']
+
+                # 收件人查看信件，看到 Logo 与截图预览 URL 且不泄露 sourceSiteId
+                self.client.force_login(self.b)
+                detail = self.client.get(f'/api/mail/{mail_id}').json()['mail']
+                att = detail['attachments'][0]
+                self.assertNotIn('sourceSiteId', att)
+                self.assertTrue(att['presentation']['icon']['present'])
+                self.assertTrue(att['presentation']['preview']['present'])
+                self.assertEqual(b''.join(self.client.get(att['presentation']['icon']['url']).streaming_content), b'RIFF0000WEBPVP8 mailicon')
+                self.assertEqual(b''.join(self.client.get(att['presentation']['preview']['fullUrl']).streaming_content), b'RIFF0000WEBPVP8 mailfull')
+
+                # 第三方用户无法访问该信件媒体
+                stranger = User.objects.create_user(username='stranger@example.com', email='stranger@example.com', password=PASSWORD)
+                c_stranger = Client()
+                c_stranger.force_login(stranger)
+                self.assertEqual(c_stranger.get(att['presentation']['icon']['url']).status_code, 404)
+
+                # 收件人一键收入网站库：Logo 与截图被独立复制到收件人名下
+                accepted = self.send(f'/api/mail/{mail_id}/accept', {})
+                self.assertEqual(accepted.status_code, 200)
+                self.assertEqual(accepted.json()['importedCount'], 1)
+                copied_site = Site.objects.get(owner=self.b)
+                copied_icon = SiteIconAsset.objects.get(owner=self.b, site=copied_site)
+                copied_prev = PreviewAsset.objects.get(owner=self.b, site=copied_site)
+                self.assertNotEqual(copied_icon.storage_key, icon_key)
+                self.assertNotEqual(copied_prev.storage_key, keys['full'])
+                ws_sites = self.client.get('/api/workspace').json()['sites']
+                self.assertTrue(ws_sites[0]['presentation']['icon']['present'])
+                self.assertTrue(ws_sites[0]['presentation']['preview']['present'])

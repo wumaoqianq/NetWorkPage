@@ -242,14 +242,16 @@ class PreviewTests(ApiTest):
         self.assertEqual(second.json(), {'removed': True, 'siteVersion': 1})
         self.assertEqual(Site.objects.get(pk=site.pk).version, 1)
 
-    def test_share_allows_description_but_never_private_preview_data(self):
+    def test_share_allows_description_and_scoped_preview_without_private_fields(self):
         capture_id, result, site = self.create_capture()
         uploaded, _ = self.upload(capture_id, 1, site)
         self.assertEqual(uploaded.status_code, 200)
         self.send(f'/api/sites/{site.pk}', {'version': 2, 'description': '可分享简介'}, 'patch')
         shared = self.send('/api/enhancements/shares', {'siteId': str(site.pk)}).json()
         public = self.client.get('/api/enhancements/public/shares/' + shared['token']).json()
-        self.assertEqual(public['sites'][0]['description'], '可分享简介')
-        self.assertNotIn('presentation', public['sites'][0])
-        self.assertNotIn('sourceUrl', public['sites'][0])
-        self.assertNotIn('fullUrl', public['sites'][0])
+        site_json = public['sites'][0]
+        self.assertEqual(site_json['description'], '可分享简介')
+        self.assertNotIn('sourceUrl', site_json)
+        self.assertNotIn(str(site.pk), str(site_json))
+        self.assertTrue(site_json['presentation']['preview']['present'])
+        self.assertTrue(site_json['presentation']['preview']['fullUrl'].startswith('/api/enhancements/public/shares/'))

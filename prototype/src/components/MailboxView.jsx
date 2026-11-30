@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Check, CheckCircle, Copy, DownloadSimple, Envelope, EnvelopeOpen, MagnifyingGlass,
+  Check, CheckCircle, Copy, DownloadSimple, Envelope, EnvelopeOpen, Image as ImageIcon, MagnifyingGlass,
   PaperPlaneTilt, Prohibit, Star, Trash, UserMinus, UserPlus, Users, WarningCircle, X,
 } from '@phosphor-icons/react';
 import { api } from '../api.js';
+import { SiteIcon } from './SiteIcon.jsx';
+import { Dialog } from './Dialog.jsx';
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -31,6 +33,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [lightbox, setLightbox] = useState(null);
 
   const { syncCounts, refreshCounts } = workspace;
 
@@ -349,19 +352,80 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
               {detail.direction === 'inbox' && <button type="button" className="primary-button small-btn" disabled={busy} onClick={() => acceptMail(null)}><DownloadSimple size={15} />一键全部收入网站库</button>}
             </div>
             <div className="mail-attachment-list">
-              {detail.attachments.map((att, idx) => <div className="mail-attachment-card" key={idx}>
-                <div className="mail-attachment-info">
-                  <span className="pill-tag">{att.type === 'collection' ? '工作集' : att.type === 'data_bundle' ? '数据包' : '网站'}</span>
-                  <strong>{att.name || att.label}</strong>
-                  {att.type === 'site' ? <p>{att.purpose || att.description || att.endpoints?.[0]?.url}</p>
-                    : <p>包含 {(att.sites || []).length} 个网站：{(att.sites || []).slice(0, 4).map(s => s.name).join('、')}{(att.sites || []).length > 4 ? '…' : ''}</p>}
-                </div>
-                {detail.direction === 'inbox' && <button type="button" className="secondary-button small-btn" disabled={busy} onClick={() => acceptMail(idx)}><DownloadSimple size={14} />收入此项</button>}
-              </div>)}
+              {detail.attachments.map((att, idx) => {
+                const isSite = att.type === 'site';
+                const sitePreview = isSite ? att.presentation?.preview : null;
+                return <div className="mail-attachment-card mail-attachment-rich" key={idx}>
+                  <div className="mail-attachment-top">
+                    <div className="mail-attachment-info">
+                      {isSite ? (
+                        <div className="mail-site-head">
+                          <SiteIcon site={att} small />
+                          <div>
+                            <span className="pill-tag">网站</span>
+                            <strong>{att.name || att.label}</strong>
+                            <p>{att.purpose || att.description || att.endpoints?.[0]?.url}</p>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="pill-tag">{att.type === 'collection' ? '工作集' : '数据包'}</span>
+                          <strong>{att.name || att.label}</strong>
+                          <p>包含 {(att.sites || []).length} 个网站</p>
+                        </>
+                      )}
+                    </div>
+                    {detail.direction === 'inbox' && <button type="button" className="secondary-button small-btn" disabled={busy} onClick={() => acceptMail(idx)}><DownloadSimple size={14} />收入此项</button>}
+                  </div>
+                  {isSite && sitePreview?.present && sitePreview.thumbUrl && (
+                    <button
+                      type="button"
+                      className="shared-preview-thumb mail-preview-thumb"
+                      title="点击查看大图截图"
+                      onClick={() => setLightbox({ title: att.name, url: sitePreview.fullUrl || sitePreview.thumbUrl })}
+                    >
+                      <img src={sitePreview.thumbUrl} alt={`${att.name} 网站截图`} loading="lazy" />
+                      <span className="shared-preview-badge"><ImageIcon size={13} />查看完整截图</span>
+                    </button>
+                  )}
+                  {!isSite && (att.sites || []).length > 0 && (
+                    <div className="mail-bundle-sites">
+                      {(att.sites || []).slice(0, 8).map((s, sIdx) => {
+                        const sp = s.presentation?.preview;
+                        return <div className="mail-bundle-site-row" key={sIdx}>
+                          <SiteIcon site={s} small />
+                          <div className="mail-bundle-site-copy">
+                            <strong>{s.name}</strong>
+                            <small>{s.purpose || s.endpoints?.[0]?.url}</small>
+                          </div>
+                          {sp?.present && sp.thumbUrl && (
+                            <button
+                              type="button"
+                              className="mail-mini-preview-btn"
+                              title="查看截图"
+                              onClick={() => setLightbox({ title: s.name, url: sp.fullUrl || sp.thumbUrl })}
+                            >
+                              <img src={sp.thumbUrl} alt={`${s.name} 缩略图`} loading="lazy" />
+                            </button>
+                          )}
+                        </div>;
+                      })}
+                      {(att.sites || []).length > 8 && <small className="muted">还有 {(att.sites || []).length - 8} 个网站，收取后可在网站库中查看全部。</small>}
+                    </div>
+                  )}
+                </div>;
+              })}
             </div>
           </div>}
         </article>}
       </div>
     </div>}
+    {lightbox && (
+      <Dialog title={`${lightbox.title} · 网站截图`} onClose={() => setLightbox(null)} wide>
+        <div className="shared-lightbox-body">
+          <img src={lightbox.url} alt={`${lightbox.title} 完整截图`} />
+        </div>
+      </Dialog>
+    )}
   </section>;
 }

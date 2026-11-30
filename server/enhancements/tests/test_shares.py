@@ -90,3 +90,47 @@ class ShareTests(TestCase):
         response = self.client.post('/api/enhancements/shares', json.dumps({'collectionId': str(collection.pk),
             'includeAccounts': True, 'confirmAccounts': True}), content_type='application/json')
         self.assertEqual(response.status_code, 400)
+
+    def test_public_share_serves_logo_and_screenshot_and_revokes_media(self):
+        import tempfile
+        from pathlib import Path
+        from django.test import override_settings
+        from workspace.models import SiteIconAsset, PreviewAsset
+        from workspace.icons import publish_icon
+        from workspace.media import publish_images
+
+        with tempfile.TemporaryDirectory() as media_dir:
+            with override_settings(MEDIA_ROOT=Path(media_dir)):
+                icon_key = publish_icon(self.user.pk, b'RIFF0000WEBPVP8 iconbytes')
+                SiteIconAsset.objects.create(
+                    owner=self.user, site=self.site, storage_key=icon_key,
+                    mime='image/webp', width=64, height=64, bytes=25, source_url='https://example.com/',
+                )
+                keys = publish_images(self.user.pk, {
+                    'full': {'content': b'RIFF0000WEBPVP8 fullbytes'},
+                    'thumb': {'content': b'RIFF0000WEBPVP8 thumbbytes'},
+                })
+                PreviewAsset.objects.create(
+                    owner=self.user, site=self.site, storage_key=keys['full'], thumbnail_key=keys['thumb'],
+                    mime='image/webp', width=960, height=540, bytes=25, thumbnail_bytes=26,
+                    source_endpoint_id='e', source_url='https://example.com/', page_kind='page',
+                    captured_at=timezone.now(), source_fingerprint='fp',
+                )
+                created = self.create().json()
+                self.client.logout()
+                shared = self.client.get('/api/enhancements/public/shares/' + created['token']).json()
+                pres = shared['sites'][0]['presentation']
+                self.assertTrue(pres['icon']['present'])
+                self.assertTrue(pres['preview']['present'])
+                icon_resp = self.client.get(pres['icon']['url'])
+                self.assertEqual(icon_resp.status_code, 200)
+                self.assertEqual(b''.join(icon_resp.streaming_content), b'RIFF0000WEBPVP8 iconbytes')
+                prev_resp = self.client.get(pres['preview']['fullUrl'])
+                self.assertEqual(prev_resp.status_code, 200)
+                self.assertEqual(b''.join(prev_resp.streaming_content), b'RIFF0000WEBPVP8 fullbytes')
+                # 撤销分享后图标与截图立即 404
+                self.client.force_login(self.user)
+                self.assertEqual(self.client.delete('/api/enhancements/shares/' + created['id']).status_code, 200)
+                self.client.logout()
+                self.assertEqual(self.client.get(pres['icon']['url']).status_code, 404)
+                self.assertEqual(self.client.get(pres['preview']['thumbUrl']).status_code, 404)

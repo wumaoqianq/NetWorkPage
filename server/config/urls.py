@@ -47,6 +47,7 @@ urlpatterns = [
     path('api/mail', social.mail_box),
     path('api/mail/<str:pk>', social.mail_detail),
     path('api/mail/<str:pk>/accept', social.mail_accept),
+    path('api/mail/<str:pk>/media/<int:att_idx>/<int:site_idx>/<str:kind>', social.mail_media),
     path('api/notifications', social.notifications_feed),
     path('api/notifications/read-all', social.notifications_read_all),
     path('api/notifications/<str:pk>', social.notification_detail),
