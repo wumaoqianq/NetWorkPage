@@ -63,6 +63,10 @@ class ExtensionDownloadTests(TestCase):
             self.assertIn('edge://extensions', win_text)
             self.assertIn('chrome://extensions', win_text)
             self.assertIn('ego lite', win_text)
+            # 必须先 pushd 再用纯 ASCII 相对文件名解压，禁止 tar.exe -C（Windows bsdtar -C 会把中文路径变成 ?? 导致解压失败）
+            self.assertIn('pushd ', win_text)
+            self.assertNotIn('tar.exe -xf "%TMP_ZIP%" -C', win_text)
+            self.assertNotIn(' -C "', win_text)
             # 严禁在 Windows 批处理中使用 if (...) 括号块，防止含括号输出或目录名触发 cmd.exe 语法闪退
             for line in win_text.splitlines():
                 stripped = line.strip().lower()
