@@ -26,11 +26,14 @@ class IdentityTests(ApiTest):
 
     def test_password_validation_login_and_logout(self):
         invite = self.send('/api/auth/invites').json()
-        for weak in ['short', '1234567890123', 'passwordpassword']:
-            self.assertEqual(self.send('/api/auth/register', {'token': invite['token'], 'email': 'new@example.com', 'password': weak}).status_code, 400)
+        # 空密码仍被拒绝，简单/短密码不再受复杂度与长度限制
+        self.assertEqual(self.send('/api/auth/register', {'token': invite['token'], 'email': 'new@example.com', 'password': ''}).status_code, 400)
+        self.assertEqual(self.send('/api/auth/register', {'token': invite['token'], 'email': 'new@example.com', 'password': '123456'}).status_code, 200)
         self.send('/api/auth/logout')
         self.assertIsNone(self.client.get('/api/auth/session').json()['user'])
-        self.assertEqual(self.send('/api/auth/login', {'email': self.a.email, 'password': 'wrong'}).status_code, 401)
+        self.assertEqual(self.send('/api/auth/login', {'email': 'new@example.com', 'password': 'wrong'}).status_code, 401)
+        self.assertEqual(self.send('/api/auth/login', {'email': 'NEW@EXAMPLE.COM', 'password': '123456'}).status_code, 200)
+        self.send('/api/auth/logout')
         self.assertEqual(self.send('/api/auth/login', {'email': self.a.email.upper(), 'password': PASSWORD}).status_code, 200)
 
     def test_self_lockout_admin_permission_and_disable_revokes(self):

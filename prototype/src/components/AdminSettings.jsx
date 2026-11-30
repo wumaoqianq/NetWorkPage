@@ -231,9 +231,9 @@ export function AdminSettings({ user, notify }) {
             <div className="admin-form-grid">
               <label className="field">显示名称<input value={createForm.name} onChange={e => setCreateForm(f => ({ ...f, name: e.target.value }))} required maxLength={60} placeholder="如：张三" /></label>
               <label className="field">登录邮箱<input type="email" value={createForm.email} onChange={e => setCreateForm(f => ({ ...f, email: e.target.value }))} required maxLength={254} placeholder="user@example.com" /></label>
-              <label className="field">初始密码（至少 12 位含三类字符）
+              <label className="field">初始密码
                 <div className="copy-field">
-                  <input value={createForm.password} onChange={e => setCreateForm(f => ({ ...f, password: e.target.value }))} required minLength={12} maxLength={128} placeholder="点击右侧自动生成强密码" />
+                  <input value={createForm.password} onChange={e => setCreateForm(f => ({ ...f, password: e.target.value }))} required maxLength={128} placeholder="自定义密码，或点右侧自动生成" />
                   <button type="button" className="secondary-button small-btn" onClick={() => setCreateForm(f => ({ ...f, password: generateStrongPassword() }))}>随机生成</button>
                 </div>
               </label>
@@ -361,7 +361,7 @@ export function AdminSettings({ user, notify }) {
                       })}><LinkSimple size={14} />方式一：生成 15 分钟自助恢复链接</button>
                     </div>
                     <div className="copy-field" style={{ marginTop: 8 }}>
-                      <input value={resetTarget.password} onChange={e => setResetTarget(prev => ({ ...prev, password: e.target.value }))} placeholder="方式二：直接输入或生成新临时密码（≥12 位含三类字符）" minLength={12} maxLength={128} />
+                      <input value={resetTarget.password} onChange={e => setResetTarget(prev => ({ ...prev, password: e.target.value }))} placeholder="方式二：直接输入或生成新临时密码" maxLength={128} />
                       <button type="button" className="secondary-button small-btn" onClick={() => setResetTarget(prev => ({ ...prev, password: generateStrongPassword() }))}>随机密码</button>
                       <button type="button" className="primary-button small-btn" disabled={busy || resetTarget.password.length < 12} onClick={() => runAction(async () => {
                         await api.request(`/api/auth/users/${item.id}/reset-password`, { method: 'POST', body: { password: resetTarget.password } });

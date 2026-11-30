@@ -25,13 +25,7 @@ DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3',
                         'NAME': env('DATABASE_PATH', default=str(DATA_DIR / 'workspace.sqlite3')),
                         'OPTIONS': {'timeout': 20, 'transaction_mode': 'IMMEDIATE'}}}
 Path(DATABASES['default']['NAME']).parent.mkdir(parents=True, exist_ok=True)
-AUTH_PASSWORD_VALIDATORS = [
-    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 12}},
-    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
-    {'NAME': 'workspace.passwords.StrengthValidator'},
-]
+AUTH_PASSWORD_VALIDATORS = []
 LANGUAGE_CODE = 'zh-hans'
 STATIC_URL = '/static/'
 TIME_ZONE = 'Asia/Shanghai'

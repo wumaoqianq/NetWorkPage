@@ -161,7 +161,7 @@ export function AuthPage({ session, register, invite, recovery, onAuthenticated,
         </>}
 
         {isSetup && session.setupTokenRequired && <label className="field">服务器初始化码<input value={setupToken} onChange={e => setSetupToken(e.target.value)} autoComplete="off" required /><small>由服务器维护者在部署时生成。</small></label>}
-        <label className="field">{recovery ? '新密码' : '登录密码'}<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} minLength={creating ? 12 : undefined} maxLength={128} required />{creating && <small>至少 12 位，大写、小写、数字、符号至少包含三类。</small>}</label>
+        <label className="field">{recovery ? '新密码' : '登录密码'}<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} maxLength={128} required /></label>
         {creating && <label className="field">确认密码<input type="password" value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="new-password" maxLength={128} required /></label>}
         <button className="primary-button full-width" disabled={busy || (joining && inviteState.status === 'invalid')} type="submit">{busy ? '正在验证…' : recovery ? '更新密码' : isSetup ? '创建并进入工作台' : joining ? '注册并进入工作台' : '登录工作台'}{!busy && <ArrowRight size={18} />}</button>
         <p className="auth-footnote">网站的账号说明与你的登录账号分开管理。第三方网站密码继续由独立密码管理器保存。</p>
