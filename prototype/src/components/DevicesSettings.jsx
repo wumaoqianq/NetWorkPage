@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ArrowSquareOut, Copy, DownloadSimple, Link, PlugsConnected, RocketLaunch, Storefront, TerminalWindow, Trash } from '@phosphor-icons/react';
+import { createPortal } from 'react-dom';
+import { ArrowSquareOut, Copy, DownloadSimple, Link, PlugsConnected, RocketLaunch, Storefront, TerminalWindow, Trash, WarningCircle } from '@phosphor-icons/react';
 import { api } from '../api.js';
 import { compareVersions, handoffPairToExtension } from '../useExtensionPresence.js';
+import { Dialog } from './Dialog.jsx';
 
 const formatBytes = value => value ? `${(value / 1024).toFixed(1)} KiB` : '未知';
 const downloadPath = '/downloads/website-workspace-extension.zip';
@@ -113,6 +115,7 @@ export function DevicesSettings({ notify, presence }) {
   }
 
   const remaining = pairing ? Math.max(0, Math.ceil((Date.parse(pairing.expiresAt) - now) / 1000)) : 0;
+  const revokeDevice = devices.find(item => item.id === revoke) || null;
 
   return <div className="extension-center">
     <section className="extension-hero">
@@ -239,19 +242,35 @@ export function DevicesSettings({ notify, presence }) {
               <p>版本 {device.extensionVersion || '未知'} · 协议 {device.protocolVersion || 1} · 有效至 {new Date(device.expiresAt).toLocaleDateString('zh-CN')}</p>
               <small>最近活动：{device.lastActiveAt ? new Date(device.lastActiveAt).toLocaleString('zh-CN') : '暂无记录'}</small>
             </div>
-            {revoke === device.id ? (
-              <div className="revoke-confirm">
-                <p>撤销会暂停此设备的未同步任务，不会删除本地队列。确定撤销？</p>
-                <button className="text-button" onClick={() => setRevoke(null)}>取消</button>
-                <button className="danger-button" disabled={busy} onClick={() => removeDevice(device.id)}>{busy ? '正在撤销…' : '确认撤销'}</button>
-              </div>
-            ) : (
-              <button className="icon-button danger-text" aria-label={`撤销${device.name}`} onClick={() => setRevoke(device.id)}><Trash size={18} /></button>
-            )}
+            <button type="button" className="icon-button danger-text" aria-label={`撤销${device.name}`} title="撤销此设备配对" onClick={() => setRevoke(device.id)}>
+              <Trash size={18} />
+            </button>
           </div>
         ))}
       </div>
     </section>
+
+    {revokeDevice && createPortal(
+      <Dialog title="撤销此扩展设备的连接？" onClose={() => { if (!busy) setRevoke(null); }}>
+        <div className="confirm-body">
+          <div className="confirm-target-card">
+            <strong>{revokeDevice.name}</strong>
+            <p>版本 {revokeDevice.extensionVersion || '未知'} · 协议 {revokeDevice.protocolVersion || 1} · 有效至 {new Date(revokeDevice.expiresAt).toLocaleDateString('zh-CN')}</p>
+          </div>
+          <div className="confirm-warning-note">
+            <WarningCircle size={18} />
+            <span>撤销后会立即停用该设备的访问凭证并暂停其未同步任务，但不会删除浏览器本地待同步队列；后续重新配对即可恢复同步。</span>
+          </div>
+        </div>
+        <footer className="dialog-actions">
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => setRevoke(null)}>取消</button>
+          <button type="button" className="danger-button" disabled={busy} onClick={() => removeDevice(revokeDevice.id)}>
+            <Trash size={16} />{busy ? '正在撤销…' : '确认撤销'}
+          </button>
+        </footer>
+      </Dialog>,
+      document.body,
+    )}
 
     <details className="detail-section extension-help">
       <summary>故障帮助与商店发布说明</summary>

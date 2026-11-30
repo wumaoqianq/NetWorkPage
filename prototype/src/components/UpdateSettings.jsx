@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowClockwise, CheckCircle, RocketLaunch, ShieldCheck } from '@phosphor-icons/react';
 import { api } from '../api.js';
@@ -24,17 +24,38 @@ export function UpdateSettings() {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [operationError, setOperationError] = useState('');
+  const [reloadRequired, setReloadRequired] = useState('');
+  const loadedVersionRef = useRef('');
+  const sawApplyingRef = useRef(false);
+  const reloadScheduledRef = useRef(false);
   const closeConfirmation = useCallback(() => {
     setConfirming(null); setPassword(''); setConfirmation(''); setOperationError('');
   }, []);
   const refresh = useCallback(async () => {
     try {
       const data = await api.request('/api/update/status');
+      if (data?.currentVersion && data.currentVersion !== 'unknown') {
+        if (!loadedVersionRef.current) {
+          loadedVersionRef.current = data.currentVersion;
+        } else if (loadedVersionRef.current !== data.currentVersion) {
+          setReloadRequired(data.currentVersion);
+        }
+      }
+      if (data?.job?.phase === 'applying') sawApplyingRef.current = true;
+      if (sawApplyingRef.current && data?.job?.phase === 'complete') {
+        setReloadRequired(data.currentVersion || data.job.version || 'latest');
+      }
       setState({ data });
     } catch (error) {
       setState(previous => ({ data: previous.data, error: error.message }));
     }
   }, []);
+  useEffect(() => {
+    if (!reloadRequired || reloadScheduledRef.current) return;
+    reloadScheduledRef.current = true;
+    const timer = setTimeout(() => { window.location.reload(); }, 2000);
+    return () => clearTimeout(timer);
+  }, [reloadRequired]);
   useEffect(() => {
     void refresh();
     let pending = false;
@@ -85,7 +106,10 @@ export function UpdateSettings() {
           },
         }));
       }
-      if (action === 'apply') closeConfirmation();
+        if (action === 'apply') {
+          sawApplyingRef.current = true;
+          closeConfirmation();
+        }
     } catch (error) {
       setOperationError(error.message);
     } finally {
@@ -120,6 +144,17 @@ export function UpdateSettings() {
       {data.lastCheck && <p className="small-text muted">上次检查：{new Date(data.lastCheck).toLocaleString('zh-CN')}</p>}
       {link && <p><a href={link} target="_blank" rel="noreferrer">查看 GitHub 发布说明</a></p>}
       {data.maintenance && <p role="status" className="info-banner">工作台正在升级维护，扩展收藏会安全保留在本地队列。</p>}
+      {reloadRequired && (
+        <div className="extension-autopair-box" role="status">
+          <div>
+            <strong><CheckCircle size={16} /> 系统已升级至 v{reloadRequired}，正在刷新加载新版界面…</strong>
+            <p className="muted small-text">页面即将自动重新加载以启用新功能；如未自动刷新，请点击右侧按钮。</p>
+          </div>
+          <button type="button" className="primary-button small-btn" onClick={() => window.location.reload()}>
+            <ArrowClockwise size={15} />立即刷新页面
+          </button>
+        </div>
+      )}
       {job?.phase && (
         <div className={`update-progress update-progress-${job.phase}`} role="status">
           <div className="update-progress-head">
@@ -167,17 +202,19 @@ export function UpdateSettings() {
       {data.testUrl && <p style={{ marginTop: 10 }}><a className="secondary-button" href={data.testUrl}>打开在线升级测试环境</a></p>}
     </>}
     {confirming && createPortal(<Dialog title={`确认在线升级至 v${confirming}`} onClose={closeConfirmation}>
-      <form className="settings-content" onSubmit={event => { event.preventDefault(); void perform('apply'); }}>
-        <p>升级期间会短暂暂停写入（约 15~30 秒）。系统会先完整备份并试恢复校验，再迁移并切换新版本；若健康检查失败将自动回退旧版。</p>
-        <label className="field">确认目标版本号<input value={confirmation} onChange={event => setConfirmation(event.target.value)} required /></label>
-        <label className="field">当前管理员密码<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="输入管理员密码授权升级" /></label>
-        {operationError && <p role="alert" className="form-error">{operationError}</p>}
-        <div className="settings-actions">
+      <form onSubmit={event => { event.preventDefault(); void perform('apply'); }}>
+        <div className="confirm-body">
+          <p style={{ marginBottom: 14 }}>升级期间会短暂暂停写入（约 15~30 秒）。系统会先完整备份并试恢复校验，再迁移并切换新版本；若健康检查失败将自动回退旧版。</p>
+          <label className="field">确认目标版本号<input value={confirmation} onChange={event => setConfirmation(event.target.value)} required /></label>
+          <label className="field" style={{ marginBottom: 0 }}>当前管理员密码<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="输入管理员密码授权升级" /></label>
+          {operationError && <p role="alert" className="form-error" style={{ marginTop: 12, marginBottom: 0 }}>{operationError}</p>}
+        </div>
+        <footer className="dialog-actions">
           <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={closeConfirmation}>取消</button>
           <button type="submit" className="primary-button" disabled={Boolean(busy || running || !prepared || confirmation !== confirming || !password)}>
             {busy === 'apply' ? '正在提交…' : `立即安装 v${confirming}`}
           </button>
-        </div>
+        </footer>
       </form>
     </Dialog>, document.body)}
   </section>;
