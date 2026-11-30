@@ -13,12 +13,25 @@ class Command(BaseCommand):
     help = '预检或执行到指定版本的在线升级（保留数据库、媒体、账号、配对与配置）'
 
     def add_arguments(self, parser):
-        parser.add_argument('--release-version', required=True, help='目标版本，如 1.10.0-rc.3')
+        parser.add_argument('--release-version', help='目标版本，如 1.14.2')
         parser.add_argument('--precheck', action='store_true', help='只做预检，不动线上数据或服务')
+        parser.add_argument('--cleanup-only', action='store_true', help='仅清理旧版本目录与升级残留临时文件')
+        parser.add_argument('--keep-releases', type=int, help='清理时保留的最新版本目录数量（默认 2，最低 1）')
         parser.add_argument('--asset-dir', help='从本地目录读取带签名的原始 Release 资产')
         parser.add_argument('--json', action='store_true')
 
     def handle(self, *args, **options):
+        if options['cleanup_only']:
+            summary = upgrade.cleanup_after_upgrade(keep_releases=options.get('keep_releases'))
+            if options['json']:
+                self.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2))
+                return
+            self.stdout.write(self.style.SUCCESS(
+                f'清理完成：移除 {len(summary["removedReleases"])} 个旧版本、'
+                f'{summary["removedTemp"]} 处临时文件，释放 {summary["reclaimedBytes"] / (1024 * 1024):.1f} MB'))
+            return
+        if not options['release_version']:
+            raise CommandError('请提供 --release-version 或使用 --cleanup-only')
         version = options['release_version'].lstrip('v')
         try:
             release_manifest.parse_version(version)
@@ -59,6 +72,12 @@ class Command(BaseCommand):
         self.stdout.write(f'备份: {result["backup"]}')
         self.stdout.write(f'试恢复校验: {result["restoreProbe"]}')
         self.stdout.write(f'已恢复定时器: {", ".join(result["timers"]) or "无"}')
+        cleanup = result.get('cleanup') or {}
+        if cleanup.get('removedReleases') or cleanup.get('removedTemp'):
+            self.stdout.write(
+                f'现场清理: 移除 {len(cleanup.get("removedReleases") or [])} 个旧版本、'
+                f'{cleanup.get("removedTemp", 0)} 处临时文件（释放 {cleanup.get("reclaimedBytes", 0) / (1024 * 1024):.1f} MB）'
+            )
         if result['timerFailures']:
             self.stderr.write(self.style.WARNING('以下定时器需要人工恢复: ' + ', '.join(result['timerFailures'])))
         self.stdout.write('状态: ' + json.dumps(upgrade.read_state(), ensure_ascii=False))

@@ -255,6 +255,89 @@ class UpgradeRecoveryTests(TestCase):
                 systemctl.assert_any_call('stop', timer)
                 systemctl.assert_any_call('start', timer)
 
+    def test_cleanup_after_upgrade_prunes_old_releases_and_temp_while_protecting_active(self):
+        import os
+        import time
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            releases = root / 'releases'
+            data = root / 'data'
+            data.mkdir(parents=True)
+            for ver in ('1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.14.1'):
+                folder = releases / ver
+                folder.mkdir(parents=True)
+                (folder / 'payload.bin').write_bytes(b'x' * 4096)
+
+            stale_staging = releases / '.upgrade-stale123'
+            stale_staging.mkdir()
+            (stale_staging / 'tmp.bin').write_bytes(b'y' * 1024)
+
+            stale_link = root / '.current-1.13.0'
+            stale_link.write_text('stale', encoding='utf-8')
+
+            verify_dir = data / '.verify-restore'
+            verify_dir.mkdir()
+            (verify_dir / 'db.sqlite3').write_bytes(b'z' * 512)
+
+            rollback_dir = data / '.rollback-restore-20260101T000000Z'
+            rollback_dir.mkdir()
+            (rollback_dir / 'old.bin').write_bytes(b'z' * 512)
+
+            old_failed = data / 'workspace.sqlite3.failed-20260101T000000Z'
+            old_failed.write_bytes(b'a' * 2048)
+            old_ts = time.time() - 10 * 86400
+            os.utime(old_failed, (old_ts, old_ts))
+
+            recent_failed = data / 'workspace.sqlite3.failed-recent'
+            recent_failed.write_bytes(b'b' * 2048)
+
+            active_db = data / 'workspace.sqlite3'
+            active_db.write_bytes(b'live-db')
+
+            with (override_settings(DATA_DIR=data),
+                  patch.object(upgrade, 'app_root', return_value=root),
+                  patch.object(upgrade, 'current_release', return_value=releases / '1.14.1')):
+                summary = upgrade.cleanup_after_upgrade(keep_releases=2, protect_names=('1.14.0',))
+
+            self.assertEqual(set(summary['removedReleases']), {'1.11.0', '1.12.0', '1.13.0'})
+            self.assertTrue((releases / '1.14.1').is_dir())
+            self.assertTrue((releases / '1.14.0').is_dir())
+            self.assertFalse((releases / '1.11.0').exists())
+            self.assertFalse(stale_staging.exists())
+            self.assertFalse(stale_link.exists())
+            self.assertFalse(verify_dir.exists())
+            self.assertFalse(rollback_dir.exists())
+            self.assertFalse(old_failed.exists())
+            self.assertTrue(recent_failed.is_file())
+            self.assertTrue(active_db.is_file())
+            self.assertGreaterEqual(summary['reclaimedBytes'], 3 * 4096 + 1024 + 512 + 512 + 2048)
+
+    def test_rollback_removes_failed_target_release_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            releases = root / 'releases'
+            previous = releases / '1.14.0'
+            failed_target = releases / '1.14.1'
+            previous.mkdir(parents=True)
+            failed_target.mkdir(parents=True)
+            (failed_target / 'bad.bin').write_bytes(b'broken')
+            data = root / 'data'
+            data.mkdir()
+
+            with (override_settings(DATA_DIR=data),
+                  patch.object(upgrade, 'app_root', return_value=root),
+                  patch.object(upgrade, 'current_release', return_value=previous),
+                  patch.object(upgrade, '_systemctl'),
+                  patch.object(upgrade, '_run'),
+                  patch.object(upgrade, '_switch'),
+                  patch.object(upgrade, '_health_ok', return_value=True)):
+                with self.assertRaisesRegex(RuntimeError, '升级失败已回退'):
+                    upgrade.rollback('health failed', previous, None, failed_target=failed_target)
+
+            self.assertTrue(previous.is_dir())
+            self.assertFalse(failed_target.exists())
+
 
 @override_settings(DATA_DIR=tempfile.mkdtemp(prefix='ww-maint-'))
 class MaintenanceMiddlewareTests(TestCase):

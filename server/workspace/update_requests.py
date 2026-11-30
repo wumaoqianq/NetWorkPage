@@ -97,6 +97,23 @@ def verified_cache(version):
     return RUNTIME / 'verified' / version
 
 
+def _format_cleanup(cleanup):
+    if not isinstance(cleanup, dict):
+        return ''
+    removed_releases = len(cleanup.get('removedReleases') or [])
+    removed_temp = int(cleanup.get('removedTemp') or 0)
+    reclaimed = int(cleanup.get('reclaimedBytes') or 0)
+    if not removed_releases and not removed_temp:
+        return ''
+    parts = []
+    if removed_releases:
+        parts.append(f'{removed_releases} 个旧版本')
+    if removed_temp:
+        parts.append(f'{removed_temp} 处临时文件')
+    size_text = f'（释放 {reclaimed / (1024 * 1024):.1f} MB）' if reclaimed >= 1024 * 1024 else ''
+    return f'，已自动清理{"与".join(parts)}{size_text}'
+
+
 def _has_verified_cache(version):
     cache_dir = verified_cache(version)
     if not cache_dir.is_dir():
@@ -148,10 +165,12 @@ def process():
                    message='签名与安装包预检已通过，现可点击「2. 执行在线升级」开始安装。')
         else:
             cached = verified_cache(version) if _has_verified_cache(version) else None
-            upgrade.apply(version, asset_dir=cached, progress=report)
+            result = upgrade.apply(version, asset_dir=cached, progress=report)
             shutil.rmtree(RUNTIME / 'verified', ignore_errors=True)
-            _write('complete', version=version, current=current, message=f'已从 {current} 成功升级至 {version}。')
-            _notify_admins('系统在线更新已完成', f'工作台已从 {current} 成功升级至 {version}。')
+            cleanup_text = _format_cleanup((result or {}).get('cleanup'))
+            _write('complete', version=version, current=current,
+                   message=f'已从 {current} 成功升级至 {version}{cleanup_text}。')
+            _notify_admins('系统在线更新已完成', f'工作台已从 {current} 成功升级至 {version}{cleanup_text}。')
     except FileNotFoundError as exc:
         if exc.filename != REQUEST_NAME:
             _write('failed', version=version, current=current, message='缺少更新所需文件，请检查服务器日志。')
@@ -166,6 +185,8 @@ def process():
             _notify_admins('系统在线更新失败', f'升级至 {version or "目标版本"} 未完成：{detail or "请检查服务器日志与升级状态"}。')
         raise
     finally:
+        if action == 'apply':
+            shutil.rmtree(RUNTIME / 'verified', ignore_errors=True)
         try:
             os.unlink(REQUEST_NAME, dir_fd=directory)
         except FileNotFoundError:

@@ -558,7 +558,180 @@ def _unique_path(path):
         index += 1
 
 
-def rollback(reason, previous_release, backup_file):
+def _path_bytes(path):
+    path = Path(path)
+    try:
+        if path.is_symlink():
+            return 0
+        if path.is_file():
+            return path.stat().st_size
+        if path.is_dir():
+            total = 0
+            for root_dir, _, files in os.walk(path, followlinks=False):
+                for name in files:
+                    entry = Path(root_dir) / name
+                    try:
+                        if not entry.is_symlink():
+                            total += entry.stat().st_size
+                    except OSError:
+                        pass
+            return total
+    except OSError:
+        return 0
+    return 0
+
+
+def _release_sort_key(path):
+    try:
+        semver = release_manifest.parse_version(path.name)
+        return (1, semver, path.stat().st_mtime)
+    except Exception:  # noqa: BLE001
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        return (0, (), mtime)
+
+
+def cleanup_after_upgrade(*, keep_releases=None, protect_names=(), failed_retention_days=None):
+    """升级完成后自动清理现场：裁剪旧版本目录与 .venv、清理临时解包/校验目录与过期失败现场。
+
+    安全边界：
+    - 永远不会删除当前运行版本（current_release）和受保护版本（如刚切走的上一版本）；
+    - 默认保留最近 2 个版本目录（当前版 + 上一版作为应急回退），可通过 UPGRADE_KEEP_RELEASES 调整（最低 1）；
+    - 绝不触碰活跃数据库、media、mail_cache、backups 等业务数据目录。
+    """
+    if keep_releases is None:
+        try:
+            keep_releases = int(os.environ.get('UPGRADE_KEEP_RELEASES', '2'))
+        except ValueError:
+            keep_releases = 2
+    keep_releases = max(1, keep_releases)
+
+    if failed_retention_days is None:
+        try:
+            failed_retention_days = int(os.environ.get('UPGRADE_FAILED_RETENTION_DAYS', '7'))
+        except ValueError:
+            failed_retention_days = 7
+    failed_retention_days = max(1, failed_retention_days)
+
+    removed_releases = []
+    removed_temp = 0
+    reclaimed_bytes = 0
+    now = time.time()
+
+    root = app_root()
+    releases_dir = root / 'releases'
+    active = current_release()
+    protected = set()
+    if active and active.parent == releases_dir:
+        protected.add(active.name)
+    if keep_releases >= 2:
+        for name in protect_names:
+            if name:
+                protected.add(str(name))
+
+    if releases_dir.is_dir():
+        version_dirs = []
+        for entry in list(releases_dir.iterdir()):
+            if entry.is_symlink():
+                continue
+            if entry.name.startswith('.upgrade-'):
+                size = _path_bytes(entry)
+                shutil.rmtree(entry, ignore_errors=True)
+                if not entry.exists():
+                    removed_temp += 1
+                    reclaimed_bytes += size
+                continue
+            if entry.is_dir():
+                version_dirs.append(entry)
+
+        version_dirs.sort(key=_release_sort_key, reverse=True)
+        kept = {entry.name for entry in version_dirs if entry.name in protected}
+        for entry in version_dirs:
+            if entry.name in kept:
+                continue
+            if len(kept) < keep_releases:
+                kept.add(entry.name)
+                continue
+            size = _path_bytes(entry)
+            shutil.rmtree(entry, ignore_errors=True)
+            if not entry.exists():
+                removed_releases.append(entry.name)
+                reclaimed_bytes += size
+
+    # 清理 APP_ROOT 残留的临时切换符号链接 .current-*
+    if root.is_dir():
+        for entry in list(root.iterdir()):
+            if entry.name.startswith('.current-') and (entry.is_symlink() or entry.is_file()):
+                try:
+                    entry.unlink(missing_ok=True)
+                    removed_temp += 1
+                except OSError:
+                    pass
+
+    # 清理 DATA_DIR 下的升级临时校验/回退目录与过期 *.failed-* 现场
+    data = data_dir()
+    if data.is_dir() and not is_maintenance():
+        for name in ('.verify-restore', '.verify-restore.media'):
+            candidate = data / name
+            if candidate.exists() and not candidate.is_symlink():
+                size = _path_bytes(candidate)
+                shutil.rmtree(candidate, ignore_errors=True)
+                if not candidate.exists():
+                    removed_temp += 1
+                    reclaimed_bytes += size
+
+        failed_cutoff = now - failed_retention_days * 86400
+        for entry in list(data.iterdir()):
+            if entry.is_symlink():
+                continue
+            if entry.name.startswith('.rollback-restore-') and entry.is_dir():
+                size = _path_bytes(entry)
+                shutil.rmtree(entry, ignore_errors=True)
+                if not entry.exists():
+                    removed_temp += 1
+                    reclaimed_bytes += size
+            elif '.failed-' in entry.name:
+                try:
+                    mtime = entry.stat().st_mtime
+                except OSError:
+                    continue
+                if mtime < failed_cutoff:
+                    size = _path_bytes(entry)
+                    if entry.is_dir():
+                        shutil.rmtree(entry, ignore_errors=True)
+                    else:
+                        entry.unlink(missing_ok=True)
+                    if not entry.exists():
+                        removed_temp += 1
+                        reclaimed_bytes += size
+
+    # 清理系统临时目录里超过 1 小时残留的 ww-upgrade-assets-* 临时包
+    tmp_root = Path(tempfile.gettempdir())
+    tmp_cutoff = now - 3600
+    if tmp_root.is_dir():
+        for entry in list(tmp_root.iterdir()):
+            if not entry.name.startswith('ww-upgrade-assets-') or entry.is_symlink() or not entry.is_dir():
+                continue
+            try:
+                if entry.stat().st_mtime < tmp_cutoff:
+                    size = _path_bytes(entry)
+                    shutil.rmtree(entry, ignore_errors=True)
+                    if not entry.exists():
+                        removed_temp += 1
+                        reclaimed_bytes += size
+            except OSError:
+                pass
+
+    return {
+        'removedReleases': removed_releases,
+        'removedTemp': removed_temp,
+        'reclaimedBytes': reclaimed_bytes,
+    }
+
+
+def rollback(reason, previous_release, backup_file, *, failed_target=None):
     """按阶段回退：迁移前只需恢复服务；迁移后成对恢复数据库与媒体再切回旧版。
 
     任何一步失败都记录并继续尽力恢复可用性；成功恢复旧版后清除维护标记并禁止自动再次回退。
@@ -616,6 +789,20 @@ def rollback(reason, previous_release, backup_file):
 
     healthy = not problems and previous_release and _health_ok(Path(previous_release).name)
     if healthy:
+        # 回退已稳定恢复旧版：清除本次失败的目标版本目录与临时校验目录，既不占空间也不阻断后续重试
+        try:
+            active_now = current_release()
+            if failed_target:
+                failed_path = Path(failed_target)
+                releases_dir = app_root() / 'releases'
+                if (failed_path.is_dir() and not failed_path.is_symlink()
+                        and failed_path.parent == releases_dir
+                        and failed_path != Path(previous_release)
+                        and (active_now is None or failed_path.resolve() != active_now.resolve())):
+                    shutil.rmtree(failed_path, ignore_errors=True)
+            shutil.rmtree(data / '.verify-restore', ignore_errors=True)
+        except Exception:  # noqa: BLE001
+            pass
         write_state(stage='rolled_back', reason=reason[:300], problems=problems,
                     writesReopened=True, rollbackRestoredData=needs_restore)
         clear_maintenance()
@@ -685,10 +872,18 @@ def _apply(version, asset_dir, *, progress=None):
                     writesReopened=True, health='ok')
     except Exception as exc:  # noqa: BLE001
         write_state(stage='failed', error=str(exc)[:400])
-        rollback(str(exc)[:300], previous, backup_file)
+        rollback(str(exc)[:300], previous, backup_file, failed_target=target)
         raise
     clear_maintenance()
     failed_timers = _resume_timers(timers)
+    cleanup = {'removedReleases': [], 'removedTemp': 0, 'reclaimedBytes': 0}
+    try:
+        if progress:
+            progress('正在清理旧版本与升级临时文件…')
+        cleanup = cleanup_after_upgrade(protect_names=(previous.name,))
+        write_state(cleanup=cleanup)
+    except Exception:  # noqa: BLE001
+        pass
     return {'version': version, 'previous': previous.name, 'backup': str(backup_file),
             'restoreProbe': restore_probe, 'timers': [timer for timer in timers if timer not in failed_timers],
-            'timerFailures': failed_timers}
+            'timerFailures': failed_timers, 'cleanup': cleanup}

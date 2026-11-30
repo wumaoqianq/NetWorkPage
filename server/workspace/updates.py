@@ -22,6 +22,7 @@ def status(request):
             'updatedAt': state.get('updatedAt', ''),
             'writesReopened': bool(state.get('writesReopened')),
             'timerFailures': state.get('timerFailures', []),
+            'cleanup': state.get('cleanup'),
         },
         'lastCheck': None,
         'available': None,

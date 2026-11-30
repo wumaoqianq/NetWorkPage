@@ -165,6 +165,12 @@ export function UpdateSettings() {
         </div>
       )}
       {last?.stage && <p className="small-text muted">最近升级记录：{stages[last.stage] || '请查看服务器记录'}{last.target && `（目标 ${last.target}）`}</p>}
+      {last?.cleanup && ((last.cleanup.removedReleases?.length || 0) > 0 || (last.cleanup.removedTemp || 0) > 0) && (
+        <p className="small-text muted">
+          升级现场清理：已移除 {last.cleanup.removedReleases?.length || 0} 个旧版本、{last.cleanup.removedTemp || 0} 处临时文件
+          {last.cleanup.reclaimedBytes >= 1024 * 1024 ? `（释放 ${(last.cleanup.reclaimedBytes / (1024 * 1024)).toFixed(1)} MB）` : ''}
+        </p>
+      )}
       {last?.timerFailures?.length > 0 && <p role="alert" className="form-error">部分定时任务未恢复，请检查服务器升级日志。</p>}
 
       <div className="settings-actions" style={{ marginTop: 14 }}>
