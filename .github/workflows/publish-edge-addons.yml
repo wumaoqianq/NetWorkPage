@@ -40,7 +40,7 @@ jobs:
       - name: Upload & Submit to Microsoft Edge Add-ons (Publish API v1.1)
         if: steps.check.outputs.ready == 'true'
         env:
-          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID || '0RDCKFWHGH5S' }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID || '8f06a668-1a95-4c89-a5bf-e7eb291a01ba' }}
           EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
           EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
           TARGET_TAG: ${{ inputs.tag || github.event.release.tag_name }}
