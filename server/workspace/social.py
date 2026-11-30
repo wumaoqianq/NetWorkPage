@@ -10,7 +10,7 @@ from django.db.models import Q
 from django.http import FileResponse
 from django.utils import timezone
 
-from workspace.http import ApiError, account_id_of, api, body, owned
+from workspace.http import ApiError, account_id_of, api, avatar_url_of, body, owned
 from workspace.mail_files import (
     MAX_FILES_PER_MAIL, file_dto, is_attachment_available, max_bytes as mail_file_max_bytes,
     maybe_cleanup_expired_mail_files, purge_mail_attachments, ttl_hours as mail_file_ttl_hours,
@@ -28,7 +28,13 @@ MAX_ATTACHMENT_SITES = 50
 
 
 def peer_dto(user):
-    return {'id': user.pk, 'accountId': account_id_of(user), 'email': user.email, 'name': user.first_name or user.email}
+    return {
+        'id': user.pk,
+        'accountId': account_id_of(user),
+        'email': user.email,
+        'name': user.first_name or user.email,
+        'avatarUrl': avatar_url_of(user),
+    }
 
 
 def create_notification(owner, kind, title, description, mail_id='', site_id=''):

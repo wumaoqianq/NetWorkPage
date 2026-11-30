@@ -40,7 +40,11 @@ def workspace_profile_of(user):
     from workspace.library import defaults
     ws = defaults(user)
     theme = ws.theme if ws.theme in VALID_THEMES else 'light'
-    profile = (str(ws.public_id), theme)
+    avatar_url = ''
+    if getattr(ws, 'avatar_path', ''):
+        ver = int(ws.avatar_updated_at.timestamp()) if getattr(ws, 'avatar_updated_at', None) else 1
+        avatar_url = f'/api/auth/avatars/{user.pk}?v={ver}'
+    profile = (str(ws.public_id), theme, avatar_url)
     user._cached_workspace_profile = profile
     return profile
 
@@ -53,10 +57,14 @@ def theme_of(user):
     return workspace_profile_of(user)[1]
 
 
+def avatar_url_of(user):
+    return workspace_profile_of(user)[2]
+
+
 def user_dto(user):
     if not (user and user.is_authenticated):
         return None
-    account_id, theme = workspace_profile_of(user)
+    account_id, theme, avatar_url = workspace_profile_of(user)
     return {
         'id': user.pk,
         'accountId': account_id,
@@ -64,6 +72,7 @@ def user_dto(user):
         'name': user.first_name or user.email,
         'isAdmin': user.is_staff,
         'theme': theme,
+        'avatarUrl': avatar_url,
     }
 
 

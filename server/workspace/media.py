@@ -132,6 +132,9 @@ def collect_garbage(root=None, now=None):
             referenced.update((asset.storage_key, asset.thumbnail_key))
         for asset in SiteIconAsset.objects.iterator():
             referenced.add(asset.storage_key)
+        from workspace.models import UserWorkspace
+        for key in UserWorkspace.objects.exclude(avatar_path='').values_list('avatar_path', flat=True).iterator():
+            referenced.add(key)
         found = set()
         for path in managed_files(root):
             key = path.relative_to(root).as_posix()

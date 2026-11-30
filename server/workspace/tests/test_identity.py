@@ -36,6 +36,47 @@ class IdentityTests(ApiTest):
         self.send('/api/auth/logout')
         self.assertEqual(self.send('/api/auth/login', {'email': self.a.email.upper(), 'password': PASSWORD}).status_code, 200)
 
+    def test_account_avatar_upload_read_and_delete(self):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # 上传非图片应拒绝
+        bad = SimpleUploadedFile('evil.txt', b'not an image', content_type='text/plain')
+        self.assertEqual(self.client.post('/api/auth/avatar', {'file': bad}).status_code, 400)
+
+        # 上传有效 PNG，自动居中裁切压缩为 256x256 WebP
+        buf = io.BytesIO()
+        Image.new('RGB', (400, 260), (45, 245, 200)).save(buf, format='PNG')
+        good = SimpleUploadedFile('me.png', buf.getvalue(), content_type='image/png')
+        res = self.client.post('/api/auth/avatar', {'file': good})
+        self.assertEqual(res.status_code, 200)
+        avatar_url = res.json()['user']['avatarUrl']
+        self.assertTrue(avatar_url.startswith(f'/api/auth/avatars/{self.a.pk}?v='))
+
+        # 读取头像返回 256x256 WebP
+        img_res = self.client.get(avatar_url)
+        self.assertEqual(img_res.status_code, 200)
+        self.assertEqual(img_res['Content-Type'], 'image/webp')
+        body_bytes = b''.join(img_res.streaming_content)
+        img_res.close()
+        with Image.open(io.BytesIO(body_bytes)) as out:
+            self.assertEqual(out.size, (256, 256))
+            self.assertEqual(out.format, 'WEBP')
+
+        # 好友/另一已登录账号也能读取对方头像用于通信箱显示
+        self.client.force_login(self.b)
+        other_res = self.client.get(avatar_url)
+        self.assertEqual(other_res.status_code, 200)
+        other_res.close()
+
+        # 删除头像后返回空 avatarUrl 且原图 404
+        self.client.force_login(self.a)
+        del_res = self.client.delete('/api/auth/avatar')
+        self.assertEqual(del_res.status_code, 200)
+        self.assertEqual(del_res.json()['user']['avatarUrl'], '')
+        self.assertEqual(self.client.get(avatar_url).status_code, 404)
+
     def test_self_lockout_admin_permission_and_disable_revokes(self):
         self.assertEqual(self.send(f'/api/auth/users/{self.a.pk}', {'isActive': False}, 'patch').status_code, 409)
         self.assertEqual(self.send(f'/api/auth/users/{self.a.pk}', {'isAdmin': False}, 'patch').status_code, 409)

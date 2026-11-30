@@ -1,0 +1,80 @@
+name: Publish Extension to Edge Add-ons
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.16.0)'
+        required: true
+
+jobs:
+  publish-edge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Edge Publish API secrets
+        id: check
+        env:
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          if [ -z "$EDGE_CLIENT_ID" ] || [ -z "$EDGE_API_KEY" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Edge Publish API secrets (EDGE_CLIENT_ID / EDGE_API_KEY) not configured yet; skipping auto-publish."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download extension ZIP from GitHub Release
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          gh release download "$TARGET_TAG" --pattern "website-workspace-extension-*.zip" --dir ./dist
+          ZIP_PATH="$(ls ./dist/website-workspace-extension-*.zip | head -n 1)"
+          echo "ZIP_PATH=$ZIP_PATH" >> "$GITHUB_ENV"
+          echo "Found extension package: $ZIP_PATH"
+
+      - name: Upload & Submit to Microsoft Edge Add-ons (Publish API v1.1)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID || '0RDCKFWHGH5S' }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          TARGET_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          API="https://api.addons.microsoftedge.microsoft.com/v1/products/${EDGE_PRODUCT_ID}"
+          echo "Uploading $ZIP_PATH to Edge product ${EDGE_PRODUCT_ID}..."
+          OP_LOCATION="$(curl -fsSI -X POST "${API}/submissions/draft/package" \
+            -H "Authorization: ApiKey ${EDGE_API_KEY}" \
+            -H "X-ClientID: ${EDGE_CLIENT_ID}" \
+            -H "Content-Type: application/zip" \
+            --data-binary "@${ZIP_PATH}" \
+            | awk -F': ' 'tolower($1)=="location"{print $2}' | tr -d '\r\n')"
+          echo "Upload operation: ${OP_LOCATION}"
+
+          for i in $(seq 1 30); do
+            STATUS_JSON="$(curl -fsS "${API}/submissions/draft/package/operations/${OP_LOCATION}" \
+              -H "Authorization: ApiKey ${EDGE_API_KEY}" \
+              -H "X-ClientID: ${EDGE_CLIENT_ID}")"
+            STATE="$(echo "$STATUS_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")"
+            echo "Poll #$i status: $STATE"
+            if [ "$STATE" = "Succeeded" ]; then
+              break
+            fi
+            if [ "$STATE" = "Failed" ]; then
+              echo "$STATUS_JSON"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          curl -fsS -X POST "${API}/submissions" \
+            -H "Authorization: ApiKey ${EDGE_API_KEY}" \
+            -H "X-ClientID: ${EDGE_CLIENT_ID}" \
+            -H "Content-Type: application/json" \
+            -d "{\"notes\":\"Automated release sync from GitHub ${TARGET_TAG}. Companion extension for self-hosted bookmark workspace (https://wumaoqian.top).\"}"
+          echo "Submitted ${TARGET_TAG} to Microsoft Edge Add-ons!"

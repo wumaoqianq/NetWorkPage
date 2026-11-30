@@ -4,6 +4,7 @@ import {
   PencilSimple, ShieldCheck, SignOut, Trash, UserPlus, Users, XCircle,
 } from '@phosphor-icons/react';
 import { api } from '../api.js';
+import { UserAvatar } from './UserAvatar.jsx';
 
 function formatTime(iso) {
   if (!iso) return '从未';
@@ -263,6 +264,7 @@ export function AdminSettings({ user, notify }) {
             return (
               <div className={`admin-user-card ${!item.isActive ? 'is-disabled' : ''}`} key={item.id}>
                 <div className="admin-user-head">
+                  <UserAvatar user={item} size={40} />
                   <div className="admin-user-identity">
                     <div className="admin-user-title-row">
                       <strong>{item.name}</strong>

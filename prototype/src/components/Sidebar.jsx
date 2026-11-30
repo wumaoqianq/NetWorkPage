@@ -1,4 +1,5 @@
 import { Archive, CaretRight, EnvelopeSimple, FolderSimple, House, Stack, Tag, Trash, SquaresFour, X } from '@phosphor-icons/react';
+import { UserAvatar } from './UserAvatar.jsx';
 
 const navigation = [ ['home', '我的工作台', House], ['all', '全部网站', SquaresFour], ['deployments', '我的部署', Stack], ['inbox', '通信箱', EnvelopeSimple], ['collections', '工作集', FolderSimple] ];
 
@@ -19,7 +20,7 @@ export function Sidebar({ view, category, categories = [], counts = {}, user, de
       </button>)}</nav>
       <div className="secondary-nav">{item('archive', '归档网站', Archive)}{item('trash', '回收站', Trash)}</div>
       <button type="button" className="profile" onClick={() => onSettings('account')} title={user?.name || user?.email || '我的账号'} aria-label="账号与设置">
-        <img src="/assets/avatar.png" alt="" /><span><strong>{user?.name || user?.email || '我的账号'}</strong><small>我的空间 {demo && <span className="demo-label">演示</span>}</small></span><CaretRight size={17} />
+        <UserAvatar user={user} size={34} /><span><strong>{user?.name || user?.email || '我的账号'}</strong><small>我的空间 {demo && <span className="demo-label">演示</span>}</small></span><CaretRight size={17} />
       </button>
     </aside>
   </>;

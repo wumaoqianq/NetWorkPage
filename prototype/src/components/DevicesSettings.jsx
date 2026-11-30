@@ -36,6 +36,14 @@ export function DevicesSettings({ notify, presence }) {
 
   useEffect(() => { load(); }, []);
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('autopair') === '1' && isInstalled && !autoPairing) {
+      params.delete('autopair');
+      history.replaceState({}, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+      void autoPairExtension();
+    }
+  }, [isInstalled]);
+  useEffect(() => {
     if (!pairing) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -199,17 +207,30 @@ export function DevicesSettings({ notify, presence }) {
 
     <section className="detail-section">
       <h3>配对当前账号</h3>
-      {isInstalled && (
-        <div className="extension-autopair-box">
-          <div>
-            <strong>已检测到浏览器扩展 v{presence.version}</strong>
-            <p className="muted small-text">无需手动复制服务器地址与配对码，点击即可自动拉起扩展确认页一键授权绑定。</p>
-          </div>
+      <div className="extension-autopair-box">
+        <div>
+          <strong>{isInstalled ? `已检测到浏览器扩展 v${presence.version}` : '一键自动连接当前浏览器扩展'}</strong>
+          <p className="muted small-text">
+            {isInstalled
+              ? '无需手动复制服务器地址与配对码，点击即可自动拉起扩展确认页一键授权绑定。'
+              : '刚从 Edge 商店装好或刷新了扩展？浏览器不会自动往已打开的旧标签页注入脚本，点右侧刷新一次即可自动拉起配对。'}
+          </p>
+        </div>
+        {isInstalled ? (
           <button type="button" className="primary-button" disabled={autoPairing || busy} onClick={autoPairExtension}>
             <PlugsConnected size={18} />{autoPairing ? '正在拉起扩展…' : '一键自动连接当前浏览器扩展'}
           </button>
-        </div>
-      )}
+        ) : (
+          <button type="button" className="primary-button" disabled={autoPairing || busy} onClick={() => {
+            const params = new URLSearchParams(location.search);
+            params.set('settings', 'devices');
+            params.set('autopair', '1');
+            window.location.href = `${location.pathname}?${params}`;
+          }}>
+            <PlugsConnected size={18} />刷新页面并一键自动连接
+          </button>
+        )}
+      </div>
       <label className="field">服务器完整地址（手动配对备用）
         <div className="copy-field">
           <input readOnly value={location.origin} />

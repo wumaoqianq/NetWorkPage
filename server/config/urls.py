@@ -1,5 +1,5 @@
 from django.urls import path, re_path, include
-from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social, mail_files
+from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social, mail_files, avatars
 from workspace.frontend import frontend
 from workspace.downloads import extension_zip, installer_windows, installer_macos
 from workspace.native_bookmarks import import_batch
@@ -26,6 +26,8 @@ urlpatterns = [
     path('api/auth/audit-logs', identity.audit_logs),
     path('api/auth/password', identity.password),
     path('api/auth/preferences', identity.preferences),
+    path('api/auth/avatar', avatars.avatar_manage),
+    path('api/auth/avatars/<int:pk>', avatars.avatar_image),
     path('api/auth/recover', identity.recover),
     path('api/workspace', library.workspace),
     path('api/workspace/revision', library.revision),

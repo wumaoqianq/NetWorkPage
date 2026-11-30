@@ -353,7 +353,10 @@ def user_detail(request, pk):
             for key in media_keys:
                 OrphanedMedia.objects.get_or_create(storage_key=key)
             AuditEvent.objects.create(event='user_deleted', actor_id=request.user.pk, subject_id=user.pk)
+            deleted_pk = user.pk
             user.delete()
+        from workspace.avatars import delete_user_avatar_files
+        delete_user_avatar_files(deleted_pk)
         return {'deleted': True, 'id': pk}
 
     data = body(request)

@@ -16,7 +16,7 @@ const titles = {
   account: '我的账号', admin: '用户管理', updates: '系统更新',
 };
 
-export function SettingsDialog({ workspace, user, demo, extensionPresence, initialTab = 'data', onClose, onLogout, onSelect, onOpenSite, onVisitSite, onOpenMail }) {
+export function SettingsDialog({ workspace, user, onUserUpdate, demo, extensionPresence, initialTab = 'data', onClose, onLogout, onSelect, onOpenSite, onVisitSite, onOpenMail }) {
   if (initialTab === 'recent') {
     return <Dialog title={titles.recent} onClose={onClose} wide>
       <div className="settings-content">
@@ -36,7 +36,7 @@ export function SettingsDialog({ workspace, user, demo, extensionPresence, initi
       {['categories', 'collections'].includes(tab) && <OrganizationSettings key={tab} section={tab} workspace={workspace} />}
       {tab === 'devices' && <DevicesSettings notify={workspace.setToast} presence={extensionPresence} />}
       {['sharing', 'notifications'].includes(tab) && <SharingSettings key={tab} workspace={workspace} section={tab} onOpenMail={onOpenMail} onOpenSite={id => { const s = workspace.sites.find(item => item.id === id); if (s && onOpenSite) onOpenSite(s); }} onOpenUpdates={user.isAdmin ? () => onSelect('updates') : undefined} onClose={onClose} />}
-      {tab === 'account' && <AccountSettings user={user} onLogout={onLogout} notify={workspace.setToast} />}
+      {tab === 'account' && <AccountSettings user={user} onUserUpdate={onUserUpdate} onLogout={onLogout} notify={workspace.setToast} />}
       {tab === 'admin' && <AdminSettings user={user} notify={workspace.setToast} />}
       {tab === 'updates' && <UpdateSettings />}
     </div>

@@ -4,6 +4,7 @@ import {
   PaperPlaneTilt, Paperclip, Prohibit, Star, Trash, UserMinus, UserPlus, Users, WarningCircle, X,
 } from '@phosphor-icons/react';
 import { api } from '../api.js';
+import { UserAvatar } from './UserAvatar.jsx';
 import { SiteIcon } from './SiteIcon.jsx';
 import { Dialog } from './Dialog.jsx';
 
@@ -256,7 +257,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
         {friendsData.incoming.length > 0 && <div className="social-subsection">
           <h4>待处理申请 ({friendsData.incoming.length})</h4>
           {friendsData.incoming.map(req => <div className="social-row" key={req.id}>
-            <div><strong>{req.from.name} <small title={req.from.accountId}>{shortId(req.from.accountId)}</small></strong><p>{req.from.email}{req.note ? ` · “${req.note}”` : ''}</p></div>
+            <div className="social-row-user"><UserAvatar user={req.from} size={34} /><div><strong>{req.from.name} <small title={req.from.accountId}>{shortId(req.from.accountId)}</small></strong><p>{req.from.email}{req.note ? ` · “${req.note}”` : ''}</p></div></div>
             <div className="social-row-actions">
               <button type="button" className="primary-button small-btn" disabled={busy} onClick={() => respondFriend(req.id, 'accept')}><Check size={14} />同意</button>
               <button type="button" className="secondary-button small-btn" disabled={busy} onClick={() => respondFriend(req.id, 'decline')}><X size={14} />拒绝</button>
@@ -268,7 +269,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
           <h4>我的好友 ({friendsData.friends.length})</h4>
           {!friendsData.friends.length ? <p className="muted small-text">还没有好友，可添加好友或直接通过正式账号 ID 互发站内信。</p>
             : friendsData.friends.map(item => <div className="social-row" key={item.friendshipId}>
-              <div><strong>{item.user.name} <small title={item.user.accountId}>{shortId(item.user.accountId)}</small></strong><p>{item.user.email}</p></div>
+              <div className="social-row-user"><UserAvatar user={item.user} size={34} /><div><strong>{item.user.name} <small title={item.user.accountId}>{shortId(item.user.accountId)}</small></strong><p>{item.user.email}</p></div></div>
               <div className="social-row-actions">
                 <button type="button" className="secondary-button small-btn" onClick={() => onCompose({ recipient: item.user.accountId })}><PaperPlaneTilt size={14} />写信</button>
                 <button type="button" className="text-button danger-text" disabled={busy} onClick={() => removeFriend(item.user.id)}><UserMinus size={14} />移除</button>
@@ -279,7 +280,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
         {friendsData.outgoing.length > 0 && <div className="social-subsection">
           <h4>我发出的申请 ({friendsData.outgoing.length})</h4>
           {friendsData.outgoing.map(req => <div className="social-row" key={req.id}>
-            <div><strong>{req.to.name} <small title={req.to.accountId}>{shortId(req.to.accountId)}</small></strong><p>等待对方确认 · {formatTime(req.createdAt)}</p></div>
+            <div className="social-row-user"><UserAvatar user={req.to} size={34} /><div><strong>{req.to.name} <small title={req.to.accountId}>{shortId(req.to.accountId)}</small></strong><p>等待对方确认 · {formatTime(req.createdAt)}</p></div></div>
           </div>)}
         </div>}
       </div>
@@ -295,7 +296,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
           <h4>已拉黑 ({blocks.length})</h4>
           {!blocks.length ? <p className="muted small-text">黑名单为空。</p>
             : blocks.map(item => <div className="social-row" key={item.user.id}>
-              <div><strong>{item.user.name} <small title={item.user.accountId}>{shortId(item.user.accountId)}</small></strong><p>{item.reason || '已屏蔽其信件与申请'} · {formatTime(item.createdAt)}</p></div>
+              <div className="social-row-user"><UserAvatar user={item.user} size={34} /><div><strong>{item.user.name} <small title={item.user.accountId}>{shortId(item.user.accountId)}</small></strong><p>{item.reason || '已屏蔽其信件与申请'} · {formatTime(item.createdAt)}</p></div></div>
               <button type="button" className="secondary-button small-btn" disabled={busy} onClick={() => unblock(item.user.id)}>解除拉黑</button>
             </div>)}
         </div>
@@ -315,7 +316,7 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
                 const unread = folder !== 'sent' && !msg.readAt;
                 return <div key={msg.id} role="button" tabIndex={0} className={`mail-row ${selectedId === msg.id ? 'active' : ''} ${unread ? 'unread' : ''}`} onClick={() => openMail(msg.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void openMail(msg.id); } }}>
                   <div className="mail-row-top">
-                    <span className="mail-peer">{unread && <i className="unread-dot" />}{peer.name} <small title={peer.accountId}>{shortId(peer.accountId)}</small></span>
+                    <span className="mail-peer">{unread && <i className="unread-dot" />}<UserAvatar user={peer} size={22} />{peer.name} <small title={peer.accountId}>{shortId(peer.accountId)}</small></span>
                     <span className="mail-time">{formatTime(msg.createdAt)}</span>
                   </div>
                   <div className="mail-row-subject">{msg.subject}</div>
