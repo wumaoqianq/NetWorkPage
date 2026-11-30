@@ -1,0 +1,43 @@
+{
+  "projectId": "9475354187730865724",
+  "projectTitle": "Website Workspace Redesign (网站资源管理站)",
+  "designSystemAsset": "assets/a6bfdea49162404492015ffa4d8034b6",
+  "designSystemDisplayName": "Website Workspace — Precision Studio",
+  "screens": [
+    {
+      "key": "workspace_light",
+      "id": "b32265560da9460084079eb02059613e",
+      "title": "全部网站 — Precision Studio 浅色高定版",
+      "screenshot": ".stitch/designs/stitch_workspace_light.png",
+      "html": ".stitch/designs/stitch_workspace_light.html"
+    },
+    {
+      "key": "workspace_dark",
+      "id": "c6a2a2556e494071b5dac4d72bb1595c",
+      "title": "全部网站 — Obsidian Midnight 深色工作室",
+      "screenshot": ".stitch/designs/stitch_workspace_dark.png",
+      "html": ".stitch/designs/stitch_workspace_dark.html"
+    },
+    {
+      "key": "workspace_compact",
+      "id": "80e12837f6d04d39909322683cf10161",
+      "title": "全部网站 — 紧凑指挥台版",
+      "screenshot": ".stitch/designs/stitch_workspace_compact.png",
+      "html": ".stitch/designs/stitch_workspace_compact.html"
+    },
+    {
+      "key": "auth_split",
+      "id": "de73aff3b60e4e369c64e8671fe12600",
+      "title": "登录工作台 — 非对称双栏编辑部风格",
+      "screenshot": ".stitch/designs/stitch_auth_split.png",
+      "html": ".stitch/designs/stitch_auth_split.html"
+    },
+    {
+      "key": "mailbox_split",
+      "id": "4e7f4dbab52b49f09528663c687affbf",
+      "title": "站内信 — 三栏分屏协作视图",
+      "screenshot": ".stitch/designs/stitch_mailbox_split.png",
+      "html": ".stitch/designs/stitch_mailbox_split.html"
+    }
+  ]
+}

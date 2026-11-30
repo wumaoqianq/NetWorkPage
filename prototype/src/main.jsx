@@ -8,6 +8,7 @@ import "./operations.css";
 import "./cards.css";
 import "./workspace-polish.css";
 import "./theme-system.css";
+import "./stitch-studio.css";
 
 import { applyDocumentTheme } from "./useTheme.js";
 

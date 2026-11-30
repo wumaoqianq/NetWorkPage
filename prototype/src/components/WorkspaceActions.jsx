@@ -10,10 +10,12 @@ const tools = [
   ['data', '数据', '数据管理', Database, false],
 ];
 
-export function WorkspaceActions({ demo = false, admin, active = '', unreadNotifications = 0, theme = 'light', onThemeChange, onSelect }) {
+export function WorkspaceActions({ demo = false, admin, active = '', unreadNotifications = 0, extensionPresence = null, theme = 'light', onThemeChange, onSelect }) {
   const [openMenu, setOpenMenu] = useState('');
   const root = useRef(null);
   const trigger = useRef(null);
+  const extConnected = !demo && extensionPresence?.status === 'installed';
+  const extVersion = extensionPresence?.version || '';
   useEffect(() => {
     if (!openMenu) return undefined;
     const outside = event => { if (!root.current?.contains(event.target)) setOpenMenu(''); };
@@ -39,8 +41,9 @@ export function WorkspaceActions({ demo = false, admin, active = '', unreadNotif
   );
   return <div className="workspace-actions" ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(''); }}>
     {tools.filter(([, , , , allowDemo]) => !demo || allowDemo).map(([id, shortLabel, label, Icon]) => (
-      <button key={id} type="button" className={`topbar-tool-button ${active === id ? 'active' : ''}`} title={label} aria-label={label} aria-pressed={active === id} onClick={() => { setOpenMenu(''); onSelect(id); }}>
-        <Icon size={17} /><span>{shortLabel}</span>
+      <button key={id} type="button" className={`topbar-tool-button ${active === id ? 'active' : ''} ${id === 'devices' && extConnected ? 'is-ext-connected' : ''}`} title={id === 'devices' && extConnected ? `浏览器扩展已连接 (v${extVersion})` : label} aria-label={label} aria-pressed={active === id} onClick={() => { setOpenMenu(''); onSelect(id); }}>
+        {id === 'devices' && extConnected ? <i className="ext-live-dot" aria-hidden="true" /> : <Icon size={17} />}
+        <span>{id === 'devices' && extConnected ? `扩展 v${extVersion}` : shortLabel}</span>
         {id === 'notifications' && unreadNotifications > 0 && <i className="topbar-badge" aria-label={`${unreadNotifications} 条未读`}>{unreadNotifications > 99 ? '99+' : unreadNotifications}</i>}
       </button>
     ))}
@@ -66,8 +69,17 @@ export function WorkspaceActions({ demo = false, admin, active = '', unreadNotif
 }
 
 export function OrganizeShortcuts({ categories, collections, onSelect, onCollection }) {
-  return <section className="organize-shortcuts" aria-label="整理网站">
-    <div><div className="organize-heading"><Tag size={19} /><strong>网站分类</strong><button className="text-button" onClick={() => onSelect('categories')}>新增 / 管理</button></div><p>按网站类型归类，每站选择一个分类。</p><small>{categories} 个分类，可在左侧导航筛选</small></div>
-    <div><div className="organize-heading"><FolderSimple size={19} /><strong>工作集</strong><button className="text-button" onClick={() => onSelect('collections')}>新建 / 管理</button></div><p>为一个任务组合网站，可以跨分类、多次加入。</p><div className="collection-pills">{collections.map(group => <button key={group.id} onClick={() => onCollection(group.id)}>{group.name}</button>)}{!collections.length && <small>创建工作集，再选择需要的网站</small>}</div></div>
+  return <section className="organize-shortcuts organize-strip" aria-label="整理网站">
+    <div className="organize-strip-left">
+      <span className="organize-strip-label"><FolderSimple size={15} />工作集</span>
+      <div className="collection-pills">
+        {collections.map(group => <button key={group.id} type="button" onClick={() => onCollection(group.id)}>{group.name}</button>)}
+        {!collections.length && <span className="organize-strip-empty">暂无工作集</span>}
+      </div>
+    </div>
+    <div className="organize-strip-actions">
+      <button type="button" className="text-button" onClick={() => onSelect('categories')}><Tag size={14} />管理分类 ({categories})</button>
+      <button type="button" className="text-button" onClick={() => onSelect('collections')}><FolderSimple size={14} />管理工作集</button>
+    </div>
   </section>;
 }

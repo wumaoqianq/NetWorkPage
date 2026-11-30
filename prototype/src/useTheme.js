@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
 export const THEMES = [
-  { id: 'light', label: '极简雾白', desc: '现代冷白，清晰轻盈', group: 'classic' },
-  { id: 'dark', label: '星曜深空', desc: '深邃石墨，克制微光', group: 'classic' },
+  { id: 'light', label: '极简雾白', desc: 'Precision Studio 浅色高定', group: 'classic' },
+  { id: 'dark', label: '星曜深空', desc: 'Obsidian 暗黑工作室', group: 'classic' },
   { id: 'teal', label: '青岚雅致', desc: '低饱和青岚，温润自然', group: 'classic' },
   { id: 'cyber', label: '赛博霓虹', desc: '粉青双色辉光与霓虹网格', group: 'cool' },
   { id: 'aurora', label: '北极极光', desc: '深空极光流彩与通透毛玻璃', group: 'cool' },

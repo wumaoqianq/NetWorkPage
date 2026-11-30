@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowSquareOut, CheckCircle, List, MagnifyingGlass, Plus, SidebarSimple, SquaresFour, X } from '@phosphor-icons/react';
+import { ArrowSquareOut, CheckCircle, List, MagnifyingGlass, Plus, SquaresFour, X } from '@phosphor-icons/react';
 import { api } from './api.js';
 import { viewMeta } from './data.js';
 import { buildCategoryChips, filterSites, getDefaultEndpoint } from './model.js';
@@ -136,6 +136,14 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
   }, [workspace.sites]);
   const chipGroups = useMemo(() => buildCategoryChips(workspace.sites, { categories: workspace.categories, view }), [workspace.sites, workspace.categories, view]);
   const homeSites = useMemo(() => filterSites(workspace.sites, { view: 'home' }), [workspace.sites]);
+  const navCounts = useMemo(() => ({
+    home: homeSites.length,
+    all: homeSites.length,
+    deployments: filterSites(workspace.sites, { view: 'deployments' }).length,
+    collections: workspace.collections.length,
+    archive: filterSites(workspace.sites, { view: 'archive' }).length,
+    trash: filterSites(workspace.sites, { view: 'trash' }).length,
+  }), [workspace.sites, homeSites.length, workspace.collections.length]);
   const latestUpdated = homeSites.reduce((latest, site) => site.updatedAt && String(site.updatedAt) > String(latest || '') ? site.updatedAt : latest, '');
   const selected = workspace.sites.find(site => site.id === detailId);
   const screenshotSite = workspace.sites.find(site => site.id === screenshotId);
@@ -146,46 +154,147 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
     : `${meta[1]} · ${visible.length} 个网站`;
   const isCollectionOverview = view === 'collections' && !collection && !query && chip === '全部';
   const statusPending = workspace.loading || workspace.refreshing || workspace.pending > 0;
-  const statusText = demo ? '交互原型 · 示例数据' : workspace.loading ? '正在载入…' : workspace.error ? '连接异常，可重试' : workspace.refreshing ? '正在同步最新资料…' : statusPending ? '正在保存…' : '私有网站库 · 已连接';
+  const statusText = demo ? `共 ${homeSites.length} 个站点已纳管 · 交互演示模式` : workspace.loading ? '正在载入…' : workspace.error ? '连接异常，可重试' : workspace.refreshing ? '正在同步最新资料…' : statusPending ? '正在保存…' : `共 ${homeSites.length} 个站点已纳管 · 私有网站库已连接`;
   const inboxBadge = (workspace.counts?.unreadMail || 0) + (workspace.counts?.pendingFriends || 0);
   return <div className={`app-shell ${sidebar.mode === 'rail' ? 'rail' : ''}`}>
-    <Sidebar view={view} category={category} categories={workspace.categories} counts={categoryCounts} user={user} demo={demo} collapsed={sidebar.collapsed} drawerOpen={drawerOpen}
-      onNavigate={navigate} inboxCount={inboxBadge} onClose={() => setDrawerOpen(false)} onSettings={next => { setDrawerOpen(false); setSettings(next); }} onManage={() => setSettings('categories')} />
+    <Sidebar
+      view={view}
+      category={category}
+      categories={workspace.categories}
+      counts={categoryCounts}
+      navCounts={navCounts}
+      user={user}
+      demo={demo}
+      collapsed={sidebar.collapsed}
+      drawerOpen={drawerOpen}
+      onNavigate={navigate}
+      onToggleCollapse={desktopSidebar ? toggleSidebar : undefined}
+      inboxCount={inboxBadge}
+      onClose={() => setDrawerOpen(false)}
+      onSettings={next => { setDrawerOpen(false); setSettings(next); }}
+      onManage={() => setSettings('categories')}
+    />
     <div className="main-area">
       <header className="topbar">
-        <div className="breadcrumb"><button type="button" className="icon-button mobile-menu" aria-label="展开导航" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}><List size={22} /></button>
-          <button type="button" className="icon-button sidebar-toggle" aria-label={sidebar.collapsed ? '展开侧栏' : '折叠侧栏'} aria-expanded={!sidebar.collapsed} onClick={toggleSidebar}><SidebarSimple size={20} /></button>
-          <span>我的空间</span><span className="breadcrumb-slash">/</span><strong>{category || meta[2]}</strong></div>
+        <div className="topbar-left">
+          <button type="button" className="icon-button mobile-menu" aria-label="展开导航" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}><List size={21} /></button>
+          {view !== 'inbox' ? (
+            <div className="search-field topbar-search">
+              <MagnifyingGlass size={17} />
+              <input
+                ref={search}
+                value={query}
+                onChange={event => { setQuery(event.target.value); if (event.target.value && chip !== '全部') setChip('全部'); }}
+                onKeyDown={event => { if (event.key === 'Escape' && query && !modalManager.hasOpen()) { event.stopPropagation(); setQuery(''); } }}
+                aria-label="搜索网站"
+                placeholder="搜索网站名称、网址或用途..."
+              />
+              {query ? (
+                <button type="button" className="icon-button" aria-label="清空搜索" onClick={() => setQuery('')}><X size={15} /></button>
+              ) : (
+                <kbd>Ctrl+K</kbd>
+              )}
+            </div>
+          ) : (
+            <div className="breadcrumb">
+              <span>我的空间</span><span className="breadcrumb-slash">/</span><strong>{meta[2]}</strong>
+            </div>
+          )}
+        </div>
         <div className="topbar-actions">
-          <WorkspaceActions demo={demo} admin={!demo && user.isAdmin} active={typeof settings === 'string' ? settings : ''} unreadNotifications={workspace.counts?.unreadNotifications || 0} theme={theme} onThemeChange={setTheme} onSelect={setSettings} />
-          <button type="button" className="primary-button" onClick={() => setEditor({})}><Plus size={18} />收藏网站</button>
+          <WorkspaceActions demo={demo} admin={!demo && user.isAdmin} active={typeof settings === 'string' ? settings : ''} unreadNotifications={workspace.counts?.unreadNotifications || 0} extensionPresence={extensionPresence} theme={theme} onThemeChange={setTheme} onSelect={setSettings} />
+          <button type="button" className="primary-button" onClick={() => setEditor({})}><Plus size={17} weight="bold" />收藏网站</button>
         </div>
       </header>
       <main className="workspace">
-        <div className="hero-copy workspace-heading"><h1>{title}</h1><p>{subtitle}</p>{!demo && view === 'collections' && <div className="collection-actions"><button className="secondary-button" onClick={() => setSettings('collections')}><Plus size={16} />新建 / 管理工作集</button>{collection && <button className="primary-button" onClick={() => setMemberGroup(workspace.collections.find(group => group.id === collection))}>选择成员</button>}</div>}{collection && <button type="button" className="text-button" onClick={() => setCollection('')}>返回所有工作集</button>}</div>
-        {view === 'inbox' ? <MailboxView workspace={workspace} user={user} demo={demo} initialMailId={initialMailId} onClearInitialMail={() => setInitialMailId(null)} onCompose={opts => setComposeState(opts || {})} /> : <>
-          {!demo && view === 'home' && !query && <OrganizeShortcuts categories={workspace.categories.length} collections={workspace.collections} onSelect={setSettings} onCollection={id => { navigate('collections'); setCollection(id); }} />}
-          <ExtensionInstallNotice visible={!demo && view === 'home'} presence={extensionPresence} release={extensionRelease} onGuide={guide} />
-          <div className="search-field"><MagnifyingGlass size={20} /><input ref={search} value={query} onChange={event => { setQuery(event.target.value); if (event.target.value && chip !== '全部') setChip('全部'); }} onKeyDown={event => { if (event.key === 'Escape' && query && !modalManager.hasOpen()) { event.stopPropagation(); setQuery(''); } }} aria-label="搜索网站" placeholder="搜索名称、简介、备注、别名或标签" />{query ? <button type="button" className="icon-button" aria-label="清空搜索" onClick={() => setQuery('')}><X size={18} /></button> : <kbd>Ctrl&nbsp;K</kbd>}</div>
-          {!isCollectionOverview && <div className="filter-toolbar">
-            <div className="filter-chips-wrap"><div className="filter-chips" role="group" aria-label="按分类筛选">
-              {chipGroups.chips.map(item => { const selectedChip = chip === item.label || (item.label !== '全部' && category === item.label); return <button type="button" key={item.label} aria-pressed={selectedChip} className={selectedChip ? 'selected' : ''} onClick={() => { setChip(item.label); setCategory(''); }}>{item.label}<span className="chip-count">{item.count}</span></button>; })}
-            </div>
-            {chipGroups.overflow.length > 0 && <details className="more-categories"><summary>更多分类<Chevron /></summary><div className="more-categories-menu" role="menu">{chipGroups.overflow.map(item => <button type="button" role="menuitem" key={item.label} onClick={event => { setChip(item.label); setCategory(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}><span>{item.label}</span><small>{item.count}</small></button>)}</div></details>}
-            </div>
-            <div className="view-tools">
-              <label className="sort-control">排序
-                <select value={layout.sort} onChange={event => layout.setSort(event.target.value)} aria-label="排序方式">{SORT_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select>
-              </label>
-              <DisplaySettings preference={cardPreferences} layout={{ collapsed: sidebar.collapsed, setSidebar: layout.setSidebar }} desktop={desktopSidebar} />
-              <div className="view-toggle" role="group" aria-label="展示方式"><button type="button" aria-label="卡片视图" aria-pressed={layout.mode === 'grid'} className={layout.mode === 'grid' ? 'selected' : ''} onClick={() => layout.setMode('grid')}><SquaresFour size={19} /></button><button type="button" aria-label="列表视图" aria-pressed={layout.mode === 'list'} className={layout.mode === 'list' ? 'selected' : ''} onClick={() => layout.setMode('list')}><List size={19} /></button></div>
-            </div>
-          </div>}
-          {workspace.loading && !workspace.sites.length ? <div className="workspace-loading" role="status"><p>正在载入你的网站资料…</p><div className="skeleton-grid">{Array.from({ length: 6 }, (_, index) => <div className="skeleton-card" key={index} />)}</div></div>
-            : workspace.error && !workspace.sites.length ? <div className="workspace-load-error" role="alert"><span>{workspace.error}</span><button type="button" className="secondary-button" onClick={() => workspace.refresh().catch(() => {})}>重试</button></div>
-              : <WorkspaceContent sites={workspace.sites} visible={visible} recent={workspace.recent} collections={workspace.collections} view={view} query={query} chip={chip} category={category} collection={collection} mode={layout.mode} cardTarget={cardPreferences.target} onSelectCollection={setCollection} onDetails={showDetails} onOpen={open} onEdit={edit} onPatch={workspace.patch} onRemove={setPendingDelete} onClear={() => { setQuery(''); setChip('全部'); setCategory(''); setCollection(''); }} onAdd={() => setEditor({})} onGuide={guide} onRemovePreview={setPendingPreview} onViewScreenshot={site => setScreenshotId(site.id)} onRefreshIcon={workspace.refreshIcon} onShareMail={openShareMail} />}
-        </>}
-        <footer className="workspace-footer"><button type="button" onClick={() => setSettings(true)}><span className={`workspace-status-dot ${workspace.error ? 'error' : statusPending ? 'pending' : ''}`} />{statusText}</button></footer>
+        <div className="workspace-container">
+          {view === 'inbox' ? (
+            <>
+              <div className="hero-copy workspace-heading"><h1>{title}</h1><p>{subtitle}</p></div>
+              <MailboxView workspace={workspace} user={user} demo={demo} initialMailId={initialMailId} onClearInitialMail={() => setInitialMailId(null)} onCompose={opts => setComposeState(opts || {})} />
+            </>
+          ) : (
+            <>
+              <ExtensionInstallNotice visible={!demo && view === 'home'} presence={extensionPresence} release={extensionRelease} onGuide={guide} />
+              <header className="workspace-bar">
+                <div className="workspace-bar-left">
+                  <div className="workspace-title-group">
+                    <h1>{title}</h1>
+                    <span className="workspace-count-pill">{visible.length} 个站点</span>
+                  </div>
+                  {!isCollectionOverview && (
+                    <div className="filter-chips-wrap">
+                      <div className="filter-chips" role="group" aria-label="按分类筛选">
+                        {chipGroups.chips.map(item => {
+                          const selectedChip = chip === item.label || (item.label !== '全部' && category === item.label);
+                          return (
+                            <button type="button" key={item.label} aria-pressed={selectedChip} className={selectedChip ? 'selected' : ''} onClick={() => { setChip(item.label); setCategory(''); }}>
+                              {selectedChip && <i className="chip-active-dot" aria-hidden="true" />}
+                              <span>{item.label}</span>
+                              <span className="chip-count">{item.count}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {chipGroups.overflow.length > 0 && (
+                        <details className="more-categories">
+                          <summary>更多<Chevron /></summary>
+                          <div className="more-categories-menu" role="menu">
+                            {chipGroups.overflow.map(item => (
+                              <button type="button" role="menuitem" key={item.label} onClick={event => { setChip(item.label); setCategory(''); event.currentTarget.closest('details')?.removeAttribute('open'); }}>
+                                <span>{item.label}</span><small>{item.count}</small>
+                              </button>
+                            ))}
+                          </div>
+                        </details>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="view-tools">
+                  {!demo && view === 'collections' && (
+                    <button type="button" className="secondary-button small-btn" onClick={() => setSettings('collections')}><Plus size={14} />管理工作集</button>
+                  )}
+                  {collection && !demo && (
+                    <button type="button" className="primary-button small-btn" onClick={() => setMemberGroup(workspace.collections.find(group => group.id === collection))}>选择成员</button>
+                  )}
+                  {collection && (
+                    <button type="button" className="text-button" onClick={() => setCollection('')}>返回全部工作集</button>
+                  )}
+                  {!isCollectionOverview && (
+                    <>
+                      <label className="sort-control">
+                        <select value={layout.sort} onChange={event => layout.setSort(event.target.value)} aria-label="排序方式">
+                          {SORT_OPTIONS.map(option => <option key={option.id} value={option.id}>排序：{option.label}</option>)}
+                        </select>
+                      </label>
+                      <DisplaySettings preference={cardPreferences} layout={{ collapsed: sidebar.collapsed, setSidebar: layout.setSidebar }} desktop={desktopSidebar} />
+                      <div className="view-toggle" role="group" aria-label="展示方式">
+                        <button type="button" aria-label="卡片视图" aria-pressed={layout.mode === 'grid'} className={layout.mode === 'grid' ? 'selected' : ''} onClick={() => layout.setMode('grid')}><SquaresFour size={17} /></button>
+                        <button type="button" aria-label="列表视图" aria-pressed={layout.mode === 'list'} className={layout.mode === 'list' ? 'selected' : ''} onClick={() => layout.setMode('list')}><List size={17} /></button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </header>
+
+              {!demo && view === 'home' && !query && (
+                <OrganizeShortcuts categories={workspace.categories.length} collections={workspace.collections} onSelect={setSettings} onCollection={id => { navigate('collections'); setCollection(id); }} />
+              )}
+
+              {workspace.loading && !workspace.sites.length ? <div className="workspace-loading" role="status"><p>正在载入你的网站资料…</p><div className="skeleton-grid">{Array.from({ length: 6 }, (_, index) => <div className="skeleton-card" key={index} />)}</div></div>
+                : workspace.error && !workspace.sites.length ? <div className="workspace-load-error" role="alert"><span>{workspace.error}</span><button type="button" className="secondary-button" onClick={() => workspace.refresh().catch(() => {})}>重试</button></div>
+                  : <WorkspaceContent sites={workspace.sites} visible={visible} recent={workspace.recent} collections={workspace.collections} view={view} query={query} chip={chip} category={category} collection={collection} mode={layout.mode} cardTarget={cardPreferences.target} onSelectCollection={setCollection} onDetails={showDetails} onOpen={open} onEdit={edit} onPatch={workspace.patch} onRemove={setPendingDelete} onClear={() => { setQuery(''); setChip('全部'); setCategory(''); setCollection(''); }} onAdd={() => setEditor({})} onGuide={guide} onRemovePreview={setPendingPreview} onViewScreenshot={site => setScreenshotId(site.id)} onRefreshIcon={workspace.refreshIcon} onShareMail={openShareMail} />}
+            </>
+          )}
+          <footer className="workspace-footer">
+            <button type="button" onClick={() => setSettings(true)}>
+              <span className={`workspace-status-dot ${workspace.error ? 'error' : statusPending ? 'pending' : ''}`} />
+              {statusText}
+            </button>
+            {latestUpdated && !demo && <span className="workspace-footer-meta">最近更新 {formatDay(latestUpdated)}</span>}
+          </footer>
+        </div>
       </main>
     </div>
     {selected && <SiteDetail site={selected} demo={demo} onClose={closeDetail} onEdit={edit} onOpen={open} onPatch={workspace.patch} notify={workspace.setToast} onRefresh={workspace.refresh} onRefreshIcon={workspace.refreshIcon} onRefetchIcon={workspace.refetchIcon} onUploadIcon={workspace.uploadLocalIcon} />}

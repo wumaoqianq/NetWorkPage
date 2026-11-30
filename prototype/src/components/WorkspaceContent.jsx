@@ -22,8 +22,13 @@ export function WorkspaceContent({ sites, visible, recent, collections = [], vie
   const emptyTitle = collection ? '这个工作集还没有成员' : filteredEmpty ? '当前筛选下没有网站' : '这里还没有网站';
   const emptyDescription = collection ? '点击页面上方的“选择成员”，从现有网站库加入网站。' : query || filteredEmpty ? '试试名称、简介、备注、标签或地址；也可以清空当前分类筛选。' : '先收藏一个网站，再为它补一句用途。';
   const heading = view === 'home' && !query ? null : <div className="section-heading library-heading"><h2>{title}</h2><span>{query ? `${visible.length} 个结果` : `${visible.length} 个网站`}</span></div>;
-  const gridStyle = mode === 'list' ? undefined : { '--card-target': `${cardTarget}px`, gap: `${cardGap(cardTarget)}px`,
-    gridTemplateColumns: grid.ready ? `repeat(${grid.columns}, minmax(0, 1fr))` : undefined };
+  const gridStyle = mode === 'list' ? undefined : {
+    '--card-target': `${cardTarget}px`,
+    gap: `${cardTarget <= 220 ? cardGap(cardTarget) : 20}px`,
+    gridTemplateColumns: cardTarget <= 220
+      ? (grid.ready ? `repeat(${grid.columns}, minmax(0, 1fr))` : undefined)
+      : `repeat(auto-fill, minmax(min(100%, ${cardTarget >= 320 ? 360 : 320}px), 1fr))`,
+  };
   return <>
     <section className="sites-section">{heading}
       {visible.length ? <><div ref={gridRef} className={`site-grid ${mode === 'list' ? 'list-view' : ''}`} style={gridStyle}>{visible.slice(0, limit).map((site, index) => <SiteCard key={site.id} site={site} mode={mode} lazy={index >= 8} onDetails={onDetails} onOpen={onOpen} onEdit={onEdit} onPatch={onPatch} onRemove={onRemove} onGuide={onGuide} onRemovePreview={onRemovePreview} onViewScreenshot={onViewScreenshot} onRefreshIcon={onRefreshIcon} onShareMail={onShareMail} />)}</div>

@@ -29,3 +29,6 @@ __pycache__/
 # 本地截图证据（真实页面内容，不入库）
 prototype/qa/*.png
 prototype/qa/*.jpg
+
+# Google Stitch 本地生成的原始截图与静态参考稿（保留 DESIGN.md 与 metadata.json）
+.stitch/designs/
