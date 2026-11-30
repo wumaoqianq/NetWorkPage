@@ -1,9 +1,40 @@
+import os
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
+from workspace import upgrade
 from workspace.tests.base import ApiTest, PASSWORD
 
 
 class WebUpdateApiTests(ApiTest):
+    def test_download_candidates_order_and_mirror_fallback(self):
+        url = 'https://github.com/wumaoqianq/NetWorkPage/releases/download/v1.12.0/release-manifest.json'
+        with patch.dict(os.environ, {'RELEASE_DOWNLOAD_MIRRORS': 'https://gh-proxy.com/,http://insecure.example.com/', 'UPDATE_TEST_ENV': ''}, clear=False):
+            cands = upgrade.download_candidates(url)
+        # 显式 HTTPS 镜像优先，忽略非 HTTPS 镜像，再尝试 GitHub 直连与自动回退镜像
+        self.assertEqual(cands[0], ('加速镜像', 'https://gh-proxy.com/' + url))
+        self.assertTrue(all(u.startswith('https://') for _, u in cands))
+        self.assertIn(('GitHub 直连', url), cands)
+
+        calls = []
+
+        def fake_download_once(cand_url, dest, max_bytes, timeout, **kwargs):
+            calls.append((cand_url, timeout))
+            if len(calls) == 1:
+                raise TimeoutError('simulated direct timeout')
+            Path(dest).write_bytes(b'ok-payload')
+            return dest
+
+        with tempfile.TemporaryDirectory() as td, \
+                patch.dict(os.environ, {'RELEASE_DOWNLOAD_MIRRORS': '', 'UPDATE_TEST_ENV': ''}, clear=False), \
+                patch.object(upgrade, '_download_once', side_effect=fake_download_once):
+            out = Path(td) / 'manifest.json'
+            upgrade._download(url, out, 1024, timeout=20, label='发布清单')
+            self.assertEqual(out.read_bytes(), b'ok-payload')
+            self.assertEqual(calls[0][0], url)
+            self.assertLessEqual(calls[0][1], 12)
+            self.assertTrue(calls[1][0].startswith('https://gh-proxy.com/'))
     @patch('workspace.updates.check_latest')
     @patch('workspace.upgrade.current_version', return_value='1.10.0')
     def test_only_admin_can_refresh_release_information(self, current, check):

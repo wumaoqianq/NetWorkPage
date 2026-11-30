@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ArrowClockwise, CheckCircle, RocketLaunch, ShieldCheck } from '@phosphor-icons/react';
 import { api } from '../api.js';
 import { Dialog } from './Dialog.jsx';
 
@@ -41,7 +42,7 @@ export function UpdateSettings() {
       if (pending) return;
       pending = true;
       try { await refresh(); } finally { pending = false; }
-    }, 4000);
+    }, 2500);
     return () => clearInterval(timer);
   }, [refresh]);
 
@@ -53,12 +54,20 @@ export function UpdateSettings() {
   const running = ['queued', 'checking', 'applying'].includes(job?.phase);
   const prepared = job?.phase === 'ready' && job.version === latest?.version && job.current === data.currentVersion
     && Date.now() / 1000 - job.at < 1800;
-  const activity = { queued: '已受理，等待更新服务', checking: '正在下载并验证签名',
-    ready: '签名与安装包预检通过', applying: '正在备份、安装和验证', complete: '更新已完成', failed: '操作未完成' };
+  const activity = {
+    queued: '已受理，等待更新服务启动',
+    checking: '步骤 1/2：正在下载并验证签名',
+    ready: '步骤 1/2 已通过：签名与安装包预检完成',
+    applying: '步骤 2/2：正在备份、安装并验证新版',
+    complete: '在线升级已完成',
+    failed: '操作未完成',
+  };
   const availability = {
     update: `发现新版本 ${latest?.version || ''}`,
-    current: '当前轨道暂无更新', unavailable: '暂时无法连接 GitHub，收藏和同步不受影响。',
+    current: '当前轨道已是最新版本',
+    unavailable: '暂时无法连接 GitHub，收藏和同步不受影响。',
   };
+
   async function perform(action) {
     if (busy) return;
     setBusy(action); setOperationError('');
@@ -69,7 +78,12 @@ export function UpdateSettings() {
         await api.request('/api/update/request', { method: 'POST', body: {
           action, version, ...(action === 'apply' ? { password, confirmation } : {}),
         } });
-        setState(previous => ({ data: { ...previous.data, job: { phase: 'queued', version } } }));
+        setState(previous => ({
+          data: {
+            ...previous.data,
+            job: { phase: 'queued', version, message: action === 'apply' ? '已提交在线升级请求，正在准备安装…' : '已提交安全预检请求，正在连接下载源…' },
+          },
+        }));
       }
       if (action === 'apply') closeConfirmation();
     } catch (error) {
@@ -78,9 +92,16 @@ export function UpdateSettings() {
       await refresh(); setBusy('');
     }
   }
+
+  const step1Done = Boolean(latest);
+  const step2Active = job?.phase === 'checking' || (job?.phase === 'queued' && !prepared);
+  const step2Done = prepared || job?.phase === 'applying' || job?.phase === 'complete';
+  const step3Active = job?.phase === 'applying';
+  const step3Done = job?.phase === 'complete';
+
   return <section className="detail-section" aria-busy={Boolean(state.loading)}>
     {state.loading && <p role="status" className="muted">正在读取更新状态…</p>}
-    {state.error && <p role="alert" className="form-error">{running ? '服务暂时不可达，正在等待更新期间的重启。' : state.error} <button type="button" className="text-button" onClick={refresh}>重新读取</button></p>}
+    {state.error && <p role="alert" className="form-error">{running ? '服务正在重启切换新版本，稍后会自动恢复连接…' : state.error} <button type="button" className="text-button" onClick={refresh}>重新读取</button></p>}
     {operationError && !confirming && <p role="alert" className="form-error">{operationError}</p>}
     {data && <>
       {data.testEnvironment && <p className="info-banner">本地升级测试环境 · 使用本机签名测试包和独立测试数据。</p>}
@@ -91,33 +112,72 @@ export function UpdateSettings() {
       </div>
       <p role="status">{availability[data.upstream] || '暂无可用的检查记录'}</p>
       <ol className="update-steps" aria-label="更新流程">
-        <li><strong>检查版本</strong><small>{latest ? `发现 ${latest.version}` : '获取当前发布轨道的可用版本'}</small></li>
-        <li><strong>签名预检</strong><small>{prepared ? '当前安装包已通过验证' : '下载并校验安装包，再确认目标版本'}</small></li>
-        <li><strong>备份与安装</strong><small>管理员确认后进入维护并创建恢复备份</small></li>
-        <li><strong>健康检查</strong><small>新版启动验证通过后恢复业务，失败尝试回退</small></li>
+        <li className={step1Done ? 'is-done' : ''}><strong>1. 检查版本</strong><small>{latest ? `已发现新版本 ${latest.version}` : '获取当前发布轨道的可用版本'}</small></li>
+        <li className={step2Done ? 'is-done' : step2Active ? 'is-active' : ''}><strong>2. 安全预检</strong><small>{prepared ? '安装包已通过 Ed25519 签名与哈希验证' : '下载并校验安装包签名（直连慢时自动切加速镜像）'}</small></li>
+        <li className={step3Done ? 'is-done' : step3Active ? 'is-active' : ''}><strong>3. 备份与安装</strong><small>输入版本号与管理员密码确认后自动备份、迁移并安装</small></li>
+        <li className={step3Done ? 'is-done' : ''}><strong>4. 健康检查</strong><small>新版启动验证通过后恢复业务，异常自动回退旧版</small></li>
       </ol>
       {data.lastCheck && <p className="small-text muted">上次检查：{new Date(data.lastCheck).toLocaleString('zh-CN')}</p>}
       {link && <p><a href={link} target="_blank" rel="noreferrer">查看 GitHub 发布说明</a></p>}
-      {data.maintenance && <p role="status">工作台正在维护，扩展收藏会保留在本地队列。</p>}
-      {job?.phase && <div className="update-progress" role="status"><strong>{activity[job.phase]}</strong>{job.version && <span>{job.version}</span>}{job.message && <p>{job.message}</p>}</div>}
-      {last?.stage && <p>最近升级：{stages[last.stage] || '请查看服务器记录'}{last.target && `（目标 ${last.target}）`}</p>}
-      {last?.timerFailures?.length > 0 && <p role="alert">部分定时任务未恢复，请检查服务器升级日志。</p>}
-      <div className="settings-actions">
-        <button type="button" className="secondary-button" onClick={() => perform('check')} disabled={Boolean(busy || running || data.currentVersion === 'unknown')}>{busy === 'check' ? '正在检查…' : '检查更新'}</button>
-        {data.canApply && latest && !data.maintenance && (prepared
-          ? <button type="button" className="primary-button" disabled={Boolean(busy || running)} onClick={() => setConfirming(latest.version)}>确认安装</button>
-          : <button type="button" className="primary-button" disabled={Boolean(busy || running)} onClick={() => perform('precheck')}>{busy === 'precheck' ? '正在提交…' : '开始安全预检'}</button>)}
+      {data.maintenance && <p role="status" className="info-banner">工作台正在升级维护，扩展收藏会安全保留在本地队列。</p>}
+      {job?.phase && (
+        <div className={`update-progress update-progress-${job.phase}`} role="status">
+          <div className="update-progress-head">
+            <strong>{activity[job.phase]}</strong>
+            {job.version && <span className="mail-chip info">v{job.version}</span>}
+          </div>
+          {job.message && <p className="small-text">{job.message}</p>}
+        </div>
+      )}
+      {last?.stage && <p className="small-text muted">最近升级记录：{stages[last.stage] || '请查看服务器记录'}{last.target && `（目标 ${last.target}）`}</p>}
+      {last?.timerFailures?.length > 0 && <p role="alert" className="form-error">部分定时任务未恢复，请检查服务器升级日志。</p>}
+
+      <div className="settings-actions" style={{ marginTop: 14 }}>
+        <button type="button" className="secondary-button" onClick={() => perform('check')} disabled={Boolean(busy || running || data.currentVersion === 'unknown')}>
+          <ArrowClockwise size={16} />{busy === 'check' ? '正在检查…' : '检查更新'}
+        </button>
+        {data.canApply && latest && !data.maintenance && <>
+          <button
+            type="button"
+            className={prepared ? 'secondary-button' : 'primary-button'}
+            disabled={Boolean(busy || running)}
+            onClick={() => perform('precheck')}
+          >
+            {prepared ? <CheckCircle size={16} /> : <ShieldCheck size={16} />}
+            {busy === 'precheck' || job?.phase === 'checking' ? '正在下载并验签…' : prepared ? '1. 预检已通过（重新预检）' : '1. 安全预检（下载验签）'}
+          </button>
+          <button
+            type="button"
+            className={prepared ? 'primary-button' : 'secondary-button'}
+            disabled={Boolean(busy || running || !prepared)}
+            title={prepared ? `立即升级至 ${latest.version}` : '请先点击左侧「1. 安全预检」完成安装包下载与签名校验'}
+            onClick={() => { setConfirmation(latest.version); setConfirming(latest.version); }}
+          >
+            <RocketLaunch size={16} />
+            {prepared ? `2. 执行在线升级（${latest.version}）` : '2. 执行在线升级（需先完成预检）'}
+          </button>
+        </>}
       </div>
+      {data.canApply && latest && !prepared && !running && (
+        <p className="small-text muted" style={{ marginTop: 6 }}>
+          为保障线上数据零丢失，升级分两步执行：先点「1. 安全预检」完成安装包验签，通过后右侧「2. 执行在线升级」按钮立即解锁。
+        </p>
+      )}
       {!data.canApply && <p className="small-text muted">{data.deploymentReason || '此部署尚未启用网页安装服务。'}</p>}
-      {data.testUrl && <p><a className="secondary-button" href={data.testUrl}>打开在线升级测试环境</a></p>}
+      {data.testUrl && <p style={{ marginTop: 10 }}><a className="secondary-button" href={data.testUrl}>打开在线升级测试环境</a></p>}
     </>}
-    {confirming && createPortal(<Dialog title={`安装 ${confirming}`} onClose={closeConfirmation}>
+    {confirming && createPortal(<Dialog title={`确认在线升级至 v${confirming}`} onClose={closeConfirmation}>
       <form className="settings-content" onSubmit={event => { event.preventDefault(); void perform('apply'); }}>
-        <p>安装会暂时停止网站写入。服务会先备份并验证恢复，再切换到新版本。</p>
-        <label className="field">输入目标版本确认<input value={confirmation} onChange={event => setConfirmation(event.target.value)} required /></label>
-        <label className="field">当前管理员密码<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /></label>
+        <p>升级期间会短暂暂停写入（约 15~30 秒）。系统会先完整备份并试恢复校验，再迁移并切换新版本；若健康检查失败将自动回退旧版。</p>
+        <label className="field">确认目标版本号<input value={confirmation} onChange={event => setConfirmation(event.target.value)} required /></label>
+        <label className="field">当前管理员密码<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="输入管理员密码授权升级" /></label>
         {operationError && <p role="alert" className="form-error">{operationError}</p>}
-        <div className="settings-actions"><button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={closeConfirmation}>取消</button><button type="submit" className="primary-button" disabled={Boolean(busy || running || !prepared || confirmation !== confirming || !password)}>{busy === 'apply' ? '正在提交…' : '开始安装'}</button></div>
+        <div className="settings-actions">
+          <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={closeConfirmation}>取消</button>
+          <button type="submit" className="primary-button" disabled={Boolean(busy || running || !prepared || confirmation !== confirming || !password)}>
+            {busy === 'apply' ? '正在提交…' : `立即安装 v${confirming}`}
+          </button>
+        </div>
       </form>
     </Dialog>, document.body)}
   </section>;

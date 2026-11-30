@@ -182,25 +182,92 @@ def _venv_python(release):
     return str(Path(release) / '.venv' / 'bin' / 'python')
 
 
-def _download(url, dest, max_bytes, timeout=120):
+DEFAULT_FALLBACK_MIRRORS = (
+    'https://gh-proxy.com/',
+    'https://gh-proxy.org/',
+    'https://ghfast.top/',
+)
+
+
+def _configured_mirrors():
+    raw = os.environ.get('RELEASE_DOWNLOAD_MIRRORS', '').strip()
+    mirrors = []
+    for item in raw.split(','):
+        prefix = item.strip()
+        if prefix.startswith('https://'):
+            mirrors.append(prefix if prefix.endswith('/') else prefix + '/')
+    return mirrors
+
+
+def download_candidates(url):
+    """构造发布资产下载源：显式镜像优先，其次直连 GitHub，必要时自动回退至公共 HTTPS 镜像。
+    无论通过哪个源下载，后续都强制使用本地固定 Ed25519 公钥与 SHA-256 校验全部字节。"""
+    candidates = []
+    for prefix in _configured_mirrors():
+        candidates.append(('加速镜像', prefix + url))
+    candidates.append(('GitHub 直连', url))
+    fallback = os.environ.get('RELEASE_MIRROR_FALLBACK', 'true').strip().lower() not in ('0', 'false', 'no')
+    is_github = url.startswith('https://github.com/') or url.startswith('https://objects.githubusercontent.com/')
+    if fallback and is_github and os.environ.get('UPDATE_TEST_ENV') != '1':
+        seen = {item[1] for item in candidates}
+        for prefix in DEFAULT_FALLBACK_MIRRORS:
+            proxied = prefix + url
+            if proxied not in seen:
+                candidates.append(('自动镜像回退', proxied))
+                seen.add(proxied)
+    return candidates
+
+
+def _download_once(url, dest, max_bytes, timeout, *, progress=None, label='', source_label='', expected_bytes=None):
     request = urllib.request.Request(url, headers={'User-Agent': 'website-workspace-updater'})
+    downloaded = 0
+    last_report = 0
     with urllib.request.urlopen(request, timeout=timeout) as response, open(dest, 'wb') as handle:
         remaining = max_bytes
-        while chunk := response.read(min(1024 * 1024, remaining + 1)):
+        while chunk := response.read(min(256 * 1024, remaining + 1)):
             remaining -= len(chunk)
             if remaining < 0:
                 raise release_manifest.ManifestError('下载超过资产大小限制')
             handle.write(chunk)
+            downloaded += len(chunk)
+            if progress and expected_bytes and (downloaded - last_report >= 256 * 1024 or downloaded >= expected_bytes):
+                last_report = downloaded
+                progress(f'正在下载{label}（{downloaded / (1024 * 1024):.1f} / {expected_bytes / (1024 * 1024):.1f} MB，{source_label}）')
     return dest
 
 
-def fetch_release_assets(version, workdir):
-    """按版本定位 GitHub Release，下载清单、签名与服务包；返回 (manifest, paths)。"""
+def _download(url, dest, max_bytes, timeout=25, *, progress=None, label='文件', expected_bytes=None):
+    dest = Path(dest)
+    candidates = download_candidates(url)
+    last_error = None
+    for index, (source_label, candidate_url) in enumerate(candidates):
+        attempt_timeout = min(timeout, 12) if (index == 0 and len(candidates) > 1 and source_label == 'GitHub 直连') else timeout
+        if progress:
+            progress(f'正在从{source_label}获取{label}…')
+        try:
+            return _download_once(
+                candidate_url, dest, max_bytes, attempt_timeout,
+                progress=progress, label=label, source_label=source_label, expected_bytes=expected_bytes,
+            )
+        except release_manifest.ManifestError:
+            dest.unlink(missing_ok=True)
+            raise
+        except Exception as exc:  # noqa: BLE001
+            dest.unlink(missing_ok=True)
+            last_error = exc
+            continue
+    raise release_manifest.ManifestError(f'下载{label}失败（已尝试 {len(candidates)} 个源）：{last_error}')
+
+
+def fetch_release_assets(version, workdir, *, progress=None):
+    """按版本定位 GitHub Release，下载清单、签名与服务包；支持连接超时快速回退镜像。"""
     tag = version if version.startswith('v') else f'v{version}'
+    if progress:
+        progress(f'正在读取 {tag} 发布元数据…')
     api = f'https://api.github.com/repos/{release_repo()}/releases/tags/{tag}'
     request = urllib.request.Request(api, headers={
         'Accept': 'application/vnd.github+json', 'User-Agent': 'website-workspace-updater'})
-    with urllib.request.urlopen(request, timeout=20) as response:
+    with urllib.request.urlopen(request, timeout=15) as response:
         release = json.loads(response.read())
     assets = {item['name']: item['browser_download_url'] for item in release.get('assets', [])}
     required = ('release-manifest.json', 'release-manifest.json.sig')
@@ -209,14 +276,24 @@ def fetch_release_assets(version, workdir):
             raise release_manifest.ManifestError(f'Release 缺少 {name}')
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
-    _download(assets['release-manifest.json'], workdir / 'release-manifest.json', 128 * 1024, timeout=60)
-    _download(assets['release-manifest.json.sig'], workdir / 'release-manifest.json.sig', 1024, timeout=60)
+    _download(assets['release-manifest.json'], workdir / 'release-manifest.json', 128 * 1024, timeout=15, progress=progress, label='发布清单')
+    _download(assets['release-manifest.json.sig'], workdir / 'release-manifest.json.sig', 1024, timeout=15, progress=progress, label='清单签名')
+    if progress:
+        progress('正在验证 Ed25519 发布签名…')
     manifest = release_manifest.load_release_manifest(workdir, public_key_pem())
     server_asset, _ = release_assets(manifest, version)
     # 只下载服务包；扩展 ZIP 在服务包内，解包后按清单哈希校验同字节，避免多一次易失败的跨境下载
     if server_asset['name'] not in assets:
         raise release_manifest.ManifestError(f'Release 缺少资产 {server_asset["name"]}')
-    _download(assets[server_asset['name']], workdir / server_asset['name'], server_asset['bytes'], timeout=900)
+    _download(
+        assets[server_asset['name']],
+        workdir / server_asset['name'],
+        server_asset['bytes'],
+        timeout=30,
+        progress=progress,
+        label=f'服务包 {version}',
+        expected_bytes=server_asset['bytes'],
+    )
 
 
 def release_assets(manifest, version):
@@ -270,12 +347,14 @@ def safe_extract(archive, destination, max_members=4000, max_bytes=256 * 1024 * 
     return destination
 
 
-def precheck(version, asset_dir=None, *, staging=None):
+def precheck(version, asset_dir=None, *, staging=None, save_assets_to=None, progress=None):
     with tempfile.TemporaryDirectory(prefix='ww-upgrade-assets-') as scratch:
         directory = Path(scratch)
         if asset_dir is None:
-            fetch_release_assets(version, directory)
+            fetch_release_assets(version, directory, progress=progress)
         else:
+            if progress:
+                progress('正在读取已校验的本地发布包并二次验签…')
             source = Path(asset_dir)
             for name, limit in (('release-manifest.json', 128 * 1024), ('release-manifest.json.sig', 1024)):
                 _copy_asset(source / name, directory / name, limit)
@@ -285,9 +364,22 @@ def precheck(version, asset_dir=None, *, staging=None):
         archive = directory / server_asset['name']
         if asset_dir is not None:
             _copy_asset(source / archive.name, archive, server_asset['bytes'])
+        if progress:
+            progress('正在校验安装包 SHA-256 与内嵌扩展包…')
         release_manifest.verify_asset(archive, server_asset)
         safe_extract(archive, staging or directory / 'expanded', wrapped=True)
-        return _check_staging(staging or directory / 'expanded', manifest, extension_asset)
+        result = _check_staging(staging or directory / 'expanded', manifest, extension_asset)
+        if save_assets_to is not None:
+            cache_dir = Path(save_assets_to)
+            shutil.rmtree(cache_dir, ignore_errors=True)
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                os.chmod(cache_dir, 0o700)
+            except OSError:
+                pass
+            for name in ('release-manifest.json', 'release-manifest.json.sig', archive.name):
+                shutil.copy2(directory / name, cache_dir / name)
+        return result
 
 
 def _copy_asset(source, destination, limit):
@@ -536,12 +628,12 @@ def rollback(reason, previous_release, backup_file):
     problem_text = '; '.join(problems)[:300]
     raise RuntimeError(f'回退后健康检查仍失败，保持维护状态待人工处理：{reason}；问题: {problem_text}')
 
-def apply(version, asset_dir=None):
+def apply(version, asset_dir=None, *, progress=None):
     with upgrade_lock():
-        return _apply(version, asset_dir)
+        return _apply(version, asset_dir, progress=progress)
 
 
-def _apply(version, asset_dir):
+def _apply(version, asset_dir, *, progress=None):
     previous = current_release()
     if not previous or previous.parent != app_root() / 'releases':
         raise RuntimeError('请先完成现有部署的版本目录迁移')
@@ -552,7 +644,9 @@ def _apply(version, asset_dir):
     timers = _enabled_timers()
     with tempfile.TemporaryDirectory(dir=previous.parent, prefix='.upgrade-') as scratch:
         staging = Path(scratch) / 'expanded'
-        precheck(version, asset_dir, staging=staging)
+        precheck(version, asset_dir, staging=staging, progress=progress)
+        if progress:
+            progress('正在创建独立运行环境并安装依赖…')
         target = install_release(staging, version)
 
     write_state(reset=True, stage='verified', target=version, previous=previous.name, timers=timers)
@@ -560,18 +654,26 @@ def _apply(version, asset_dir):
     backup_file = None
     try:
         write_state(stage='maintenance_on')
+        if progress:
+            progress('已进入维护窗口，正在备份数据库与媒体文件…')
         for timer in timers:
             _systemctl('stop', timer)
             _systemctl('stop', timer.removesuffix('.timer') + '.service')
         _systemctl('stop', 'website-workspace')
         backup_file = create_backup()
         write_state(stage='backed_up', backup=str(backup_file))
+        if progress:
+            progress('正在试恢复校验备份完整性…')
         restore_probe = verify_backup(backup_file)
         write_state(stage='backup_verified', restoreProbe=restore_probe)
 
+        if progress:
+            progress('正在执行数据库结构迁移…')
         write_state(stage='migrating', migrationStarted=True)
         _migrate(target)
         write_state(stage='migrated', migrated=True)
+        if progress:
+            progress('正在切换新版本并启动健康检查…')
         _switch(version)
         write_state(stage='switched', switched=True)
 

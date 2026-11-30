@@ -1,6 +1,7 @@
 """Web 与可选 Debian 更新服务之间的固定请求协议。"""
 import json
 import os
+import shutil
 import stat
 import tempfile
 import time
@@ -92,12 +93,24 @@ def _notify_admins(title, description):
         pass
 
 
+def verified_cache(version):
+    return RUNTIME / 'verified' / version
+
+
+def _has_verified_cache(version):
+    cache_dir = verified_cache(version)
+    if not cache_dir.is_dir():
+        return False
+    required = ('release-manifest.json', 'release-manifest.json.sig', f'website-workspace-v{version}.tar.gz')
+    return all((cache_dir / name).is_file() for name in required)
+
+
 def process():
     import pwd
 
     account = pwd.getpwnam('website-workspace')
     directory = os.open(inbox(), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    action, version = '', ''
+    action, version, current = '', '', ''
     try:
         request = _read_request(directory, account.pw_uid)
         action, version, current = request['action'], request['version'], request['current']
@@ -106,29 +119,43 @@ def process():
         previous = json.loads((RUNTIME / 'status.json').read_text(encoding='utf-8')) if action == 'apply' else {}
         if action == 'apply' and not ready_for(previous, version, current):
             raise ValueError('预检无效或已过期')
-        _write('applying' if action == 'apply' else 'checking', version=version, current=current)
+        phase = 'applying' if action == 'apply' else 'checking'
+        _write(phase, version=version, current=current, message='正在校验最新发布信息…')
         releases = release_manifest.fetch_releases(upgrade.release_repo())
         candidate = release_manifest.pick_update(current, releases, upgrade.release_track())
         if not candidate or candidate['version'] != version:
             raise ValueError('发布轨道的最新版本已变化')
+        report = lambda msg: _write(phase, version=version, current=current, message=msg)
         if action == 'precheck':
+            cache_root = RUNTIME / 'verified'
+            shutil.rmtree(cache_root, ignore_errors=True)
+            cache_root.mkdir(parents=True, exist_ok=True)
+            try:
+                os.chmod(cache_root, 0o700)
+            except OSError:
+                pass
             with upgrade.upgrade_lock():
-                result = upgrade.precheck(version)
-            _write('ready', version=version, current=current, extensionVersion=result['extensionVersion'])
+                result = upgrade.precheck(version, save_assets_to=verified_cache(version), progress=report)
+            _write('ready', version=version, current=current, extensionVersion=result['extensionVersion'],
+                   message='签名与安装包预检已通过，现可点击「2. 执行在线升级」开始安装。')
         else:
-            upgrade.apply(version)
-            _write('complete', version=version, current=current)
+            cached = verified_cache(version) if _has_verified_cache(version) else None
+            upgrade.apply(version, asset_dir=cached, progress=report)
+            shutil.rmtree(RUNTIME / 'verified', ignore_errors=True)
+            _write('complete', version=version, current=current, message=f'已从 {current} 成功升级至 {version}。')
             _notify_admins('系统在线更新已完成', f'工作台已从 {current} 成功升级至 {version}。')
     except FileNotFoundError as exc:
         if exc.filename != REQUEST_NAME:
-            _write('failed', message='缺少更新所需文件，请检查服务器日志。')
+            _write('failed', version=version, current=current, message='缺少更新所需文件，请检查服务器日志。')
             if action == 'apply':
                 _notify_admins('系统在线更新失败', f'升级至 {version or "目标版本"} 未完成，请检查服务器日志。')
             raise
-    except Exception:
-        _write('failed', message='更新操作未完成，请查看最近阶段和服务器日志。')
+    except Exception as exc:
+        detail = str(exc).strip().splitlines()[0][:180] if str(exc).strip() else ''
+        msg = f'更新操作未完成：{detail}' if detail else '更新操作未完成，请查看最近阶段和服务器日志。'
+        _write('failed', version=version, current=current, message=msg)
         if action == 'apply':
-            _notify_admins('系统在线更新失败', f'升级至 {version or "目标版本"} 未完成，请检查服务器日志与升级状态。')
+            _notify_admins('系统在线更新失败', f'升级至 {version or "目标版本"} 未完成：{detail or "请检查服务器日志与升级状态"}。')
         raise
     finally:
         try:

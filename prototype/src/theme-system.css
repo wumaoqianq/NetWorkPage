@@ -1610,6 +1610,41 @@ body {
 .inline-heading { display: inline-flex; align-items: center; gap: 7px; }
 .admin-transfer-controls { display: grid; gap: 10px; margin-top: 10px; }
 .inline-select-field { margin-bottom: 0; }
+.update-steps li.is-done {
+  border-color: var(--success-line);
+  background: var(--success-soft);
+}
+.update-steps li.is-active {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+.update-progress {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+}
+.update-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.update-progress-ready, .update-progress-complete {
+  background: var(--success-soft);
+  border-color: var(--success-line);
+}
+.update-progress-checking, .update-progress-applying, .update-progress-queued {
+  background: var(--green-soft);
+  border-color: var(--green-line);
+}
+.update-progress-failed {
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+  color: var(--danger);
+}
 
 /* 响应式 */
 @media (max-width: 1120px) {
