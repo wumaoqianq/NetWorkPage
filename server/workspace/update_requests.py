@@ -122,9 +122,17 @@ def process():
         phase = 'applying' if action == 'apply' else 'checking'
         _write(phase, version=version, current=current, message='正在校验最新发布信息…')
         releases = release_manifest.fetch_releases(upgrade.release_repo())
-        candidate = release_manifest.pick_update(current, releases, upgrade.release_track())
+        track = upgrade.release_track()
+        repo = upgrade.release_repo()
+        candidate = release_manifest.pick_update(current, releases, track)
         if not candidate or candidate['version'] != version:
-            raise ValueError('发布轨道的最新版本已变化')
+            # 同步刷新本地更新缓存，避免前端一直停留在过期版本号上反复提交失败
+            from workspace.management.commands.checkupdate import save_cache
+            save_cache({'status': 'update' if candidate else 'current', 'current': current,
+                        'track': track, 'repo': repo, 'latest': candidate})
+            if candidate:
+                raise ValueError(f'发现更新版本 v{candidate["version"]}，页面已自动刷新，请重新点击「1. 安全预检」')
+            raise ValueError('发布轨道的最新版本已变化，请重新点击「检查更新」')
         report = lambda msg: _write(phase, version=version, current=current, message=msg)
         if action == 'precheck':
             cache_root = RUNTIME / 'verified'
