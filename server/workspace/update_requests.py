@@ -138,18 +138,30 @@ def process():
             raise ValueError('预检无效或已过期')
         phase = 'applying' if action == 'apply' else 'checking'
         _write(phase, version=version, current=current, message='正在校验最新发布信息…')
-        releases = release_manifest.fetch_releases(upgrade.release_repo())
         track = upgrade.release_track()
         repo = upgrade.release_repo()
-        candidate = release_manifest.pick_update(current, releases, track)
-        if not candidate or candidate['version'] != version:
-            # 同步刷新本地更新缓存，避免前端一直停留在过期版本号上反复提交失败
-            from workspace.management.commands.checkupdate import save_cache
-            save_cache({'status': 'update' if candidate else 'current', 'current': current,
-                        'track': track, 'repo': repo, 'latest': candidate})
-            if candidate:
-                raise ValueError(f'发现更新版本 v{candidate["version"]}，页面已自动刷新，请重新点击「1. 安全预检」')
-            raise ValueError('发布轨道的最新版本已变化，请重新点击「检查更新」')
+        # 优先刷新 GitHub Releases 列表；若国内网络直连 api.github.com 偶发超时，
+        # 只要本地 30 分钟内的检查缓存已确认该目标版本，仍可直接走加速镜像下载并强制 Ed25519 验签。
+        releases = None
+        try:
+            releases = release_manifest.fetch_releases(repo, timeout=12, retries=2)
+        except Exception:  # noqa: BLE001
+            from workspace.management.commands.checkupdate import load_cache
+            cached_meta = load_cache(track=track, current=current, repo=repo) or {}
+            cached_latest = cached_meta.get('latest') or {}
+            checked_epoch = float(cached_meta.get('checkedAtEpoch') or 0)
+            if not (cached_latest.get('version') == version and 0 <= time.time() - checked_epoch <= READY_SECONDS):
+                raise
+        if releases is not None:
+            candidate = release_manifest.pick_update(current, releases, track)
+            if not candidate or candidate['version'] != version:
+                # 同步刷新本地更新缓存，避免前端一直停留在过期版本号上反复提交失败
+                from workspace.management.commands.checkupdate import save_cache
+                save_cache({'status': 'update' if candidate else 'current', 'current': current,
+                            'track': track, 'repo': repo, 'latest': candidate})
+                if candidate:
+                    raise ValueError(f'发现更新版本 v{candidate["version"]}，页面已自动刷新，请重新点击「1. 安全预检」')
+                raise ValueError('发布轨道的最新版本已变化，请重新点击「检查更新」')
         report = lambda msg: _write(phase, version=version, current=current, message=msg)
         if action == 'precheck':
             cache_root = RUNTIME / 'verified'

@@ -86,3 +86,33 @@ class WebUpdateApiTests(ApiTest):
         admin_notes = WorkspaceNotification.objects.filter(owner=self.a, kind='system_update', title='发现可用新版本 v1.12.9')
         self.assertEqual(admin_notes.count(), 1)
         self.assertEqual(WorkspaceNotification.objects.filter(owner=self.b, kind='system_update').count(), 0)
+
+    def test_fetch_release_assets_uses_direct_download_urls_without_github_api(self):
+        urls = []
+        manifest = {
+            'version': '1.15.3',
+            'tag': 'v1.15.3',
+            'assets': [
+                {'kind': 'server', 'name': 'website-workspace-v1.15.3.tar.gz', 'bytes': 12, 'sha256': 'a' * 64},
+                {'kind': 'extension', 'name': 'website-workspace-extension-1.13.0.zip', 'bytes': 12, 'sha256': 'b' * 64},
+            ],
+        }
+
+        def fake_download(url, dest, max_bytes, **kwargs):
+            urls.append(url)
+            Path(dest).write_bytes(b'ok')
+            return dest
+
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(upgrade, 'release_repo', return_value='wumaoqianq/NetWorkPage'), \
+                patch.object(upgrade, 'public_key_pem', return_value=b'key'), \
+                patch.object(upgrade, '_download', side_effect=fake_download), \
+                patch('workspace.release_manifest.load_release_manifest', return_value=manifest), \
+                patch('urllib.request.urlopen', side_effect=AssertionError('must not call api.github.com')):
+            upgrade.fetch_release_assets('1.15.3', Path(td))
+
+        self.assertEqual(urls, [
+            'https://github.com/wumaoqianq/NetWorkPage/releases/download/v1.15.3/release-manifest.json',
+            'https://github.com/wumaoqianq/NetWorkPage/releases/download/v1.15.3/release-manifest.json.sig',
+            'https://github.com/wumaoqianq/NetWorkPage/releases/download/v1.15.3/website-workspace-v1.15.3.tar.gz',
+        ])

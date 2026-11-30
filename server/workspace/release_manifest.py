@@ -144,13 +144,26 @@ def load_release_manifest(manifest_dir, public_key_pem):
     return validate_manifest(data)
 
 
-def fetch_releases(repo, timeout=10, limit=15):
-    """查询 GitHub Releases（只读）。返回 [{'tag','version','prerelease','publishedAt','url'}]。"""
+def fetch_releases(repo, timeout=15, limit=15, retries=3):
+    """查询 GitHub Releases（只读），内置短暂重试以应对跨境握手/读取抖动。"""
+    import time
+
     url = f'https://api.github.com/repos/{repo}/releases?per_page={limit}'
-    request = urllib.request.Request(url, headers={
-        'Accept': 'application/vnd.github+json', 'User-Agent': 'website-workspace-updater'})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        payload = json.loads(response.read())
+    last_error = None
+    payload = None
+    for attempt in range(max(1, retries)):
+        request = urllib.request.Request(url, headers={
+            'Accept': 'application/vnd.github+json', 'User-Agent': 'website-workspace-updater'})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = json.loads(response.read())
+            break
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            if attempt + 1 < max(1, retries):
+                time.sleep(1.0 * (attempt + 1))
+    if payload is None:
+        raise last_error
     releases = []
     for item in payload if isinstance(payload, list) else []:
         tag = str(item.get('tag_name', ''))

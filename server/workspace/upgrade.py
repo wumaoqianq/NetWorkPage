@@ -260,33 +260,21 @@ def _download(url, dest, max_bytes, timeout=25, *, progress=None, label='文件'
 
 
 def fetch_release_assets(version, workdir, *, progress=None):
-    """按版本定位 GitHub Release，下载清单、签名与服务包；支持连接超时快速回退镜像。"""
+    """直接按固定 GitHub Release 下载地址获取清单、签名与服务包（全程走加速镜像与回退，避免直连 api.github.com 超时）。"""
     tag = version if version.startswith('v') else f'v{version}'
-    if progress:
-        progress(f'正在读取 {tag} 发布元数据…')
-    api = f'https://api.github.com/repos/{release_repo()}/releases/tags/{tag}'
-    request = urllib.request.Request(api, headers={
-        'Accept': 'application/vnd.github+json', 'User-Agent': 'website-workspace-updater'})
-    with urllib.request.urlopen(request, timeout=15) as response:
-        release = json.loads(response.read())
-    assets = {item['name']: item['browser_download_url'] for item in release.get('assets', [])}
-    required = ('release-manifest.json', 'release-manifest.json.sig')
-    for name in required:
-        if name not in assets:
-            raise release_manifest.ManifestError(f'Release 缺少 {name}')
+    repo = release_repo()
+    base_url = f'https://github.com/{repo}/releases/download/{tag}'
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
-    _download(assets['release-manifest.json'], workdir / 'release-manifest.json', 128 * 1024, timeout=15, progress=progress, label='发布清单')
-    _download(assets['release-manifest.json.sig'], workdir / 'release-manifest.json.sig', 1024, timeout=15, progress=progress, label='清单签名')
+    _download(f'{base_url}/release-manifest.json', workdir / 'release-manifest.json', 128 * 1024, timeout=15, progress=progress, label='发布清单')
+    _download(f'{base_url}/release-manifest.json.sig', workdir / 'release-manifest.json.sig', 1024, timeout=15, progress=progress, label='清单签名')
     if progress:
         progress('正在验证 Ed25519 发布签名…')
     manifest = release_manifest.load_release_manifest(workdir, public_key_pem())
     server_asset, _ = release_assets(manifest, version)
     # 只下载服务包；扩展 ZIP 在服务包内，解包后按清单哈希校验同字节，避免多一次易失败的跨境下载
-    if server_asset['name'] not in assets:
-        raise release_manifest.ManifestError(f'Release 缺少资产 {server_asset["name"]}')
     _download(
-        assets[server_asset['name']],
+        f'{base_url}/{server_asset["name"]}',
         workdir / server_asset['name'],
         server_asset['bytes'],
         timeout=30,
