@@ -1,16 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="480" height="112" viewBox="0 0 480 112" role="img" aria-labelledby="title desc">
   <title id="title">网站工作台</title>
   <desc id="desc">把网站收好，把时间留给自己。</desc>
-  <rect width="480" height="112" rx="18" fill="#F5F8F5"/>
-  <g transform="translate(20 24)">
-    <rect width="64" height="64" rx="17" fill="#167451"/>
-    <path d="M14 22a5 5 0 0 1 5-5h19v7H20v24h-1a5 5 0 0 1-5-5Z" fill="#75BE9A"/>
-    <path d="M21 17a5 5 0 0 1 5-5h19v7H27v26h-1a5 5 0 0 1-5-5Z" fill="#B0DDC3"/>
-    <path d="M33 21h12a5 5 0 0 1 5 5v26L39 45l-11 7V26a5 5 0 0 1 5-5Z" fill="#fff"/>
-    <path d="M35 31h8M35 36h6" fill="none" stroke="#167451" stroke-width="2.5" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="480" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1530"/>
+      <stop offset="100%" stop-color="#172044"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B254A"/>
+      <stop offset="52%" stop-color="#0D142E"/>
+      <stop offset="100%" stop-color="#070B1A"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#90A6DC" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#6A7FC0" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="11" y1="22" x2="53" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2AF5C5"/>
+      <stop offset="46%" stop-color="#2FC6FA"/>
+      <stop offset="100%" stop-color="#7B61FF"/>
+    </linearGradient>
+    <linearGradient id="star" x1="25" y1="10" x2="39" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#37F7CB"/>
+      <stop offset="100%" stop-color="#60A5FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.75" y="0.75" width="478.5" height="110.5" rx="20" fill="url(#cardBg)" stroke="#334378" stroke-width="1.5"/>
+  <g transform="translate(24 24)">
+    <rect x="1.5" y="1.5" width="61" height="61" rx="15.5" fill="url(#bg)" stroke="url(#rim)" stroke-width="1.35"/>
+    <path d="M32 9.5 Q33.2 14.8 38.2 16 Q33.2 17.2 32 22.5 Q30.8 17.2 25.8 16 Q30.8 14.8 32 9.5 Z" fill="url(#star)"/>
+    <g fill="none" stroke="url(#mark)" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="6">
+      <path d="M22.5 36.8 L12.5 22.2 L21 22.2 L27.4 31.2"/>
+      <path d="M41.5 36.8 L51.5 22.2 L43 22.2 L36.6 31.2"/>
+      <path d="M22.5 52 L22.5 36.8 L32 25.8 L41.5 36.8 L41.5 52 L32 45.8 Z"/>
+    </g>
   </g>
-  <g font-family="Microsoft YaHei, PingFang SC, sans-serif">
-    <text x="104" y="53" fill="#183B2D" font-size="26" font-weight="700" letter-spacing="2">网站工作台</text>
-    <text x="105" y="79" fill="#687B70" font-size="13" letter-spacing="1">把网站收好，把时间留给自己。</text>
+  <g font-family="Microsoft YaHei, PingFang SC, Inter, sans-serif">
+    <text x="108" y="54" fill="#F1F5FF" font-size="27" font-weight="700" letter-spacing="2">网站工作台</text>
+    <text x="109" y="80" fill="#8EA2D6" font-size="13" letter-spacing="1.2">把网站收好，把时间留给自己。</text>
   </g>
 </svg>

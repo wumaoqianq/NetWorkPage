@@ -1,9 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
   <title id="title">网站工作台标志</title>
-  <desc id="desc">绿色圆角空间内，三张网站卡片汇聚为一个白色书签。</desc>
-  <rect width="64" height="64" rx="17" fill="#167451"/>
-  <path d="M14 22a5 5 0 0 1 5-5h19v7H20v24h-1a5 5 0 0 1-5-5Z" fill="#75BE9A"/>
-  <path d="M21 17a5 5 0 0 1 5-5h19v7H27v26h-1a5 5 0 0 1-5-5Z" fill="#B0DDC3"/>
-  <path d="M33 21h12a5 5 0 0 1 5 5v26L39 45l-11 7V26a5 5 0 0 1 5-5Z" fill="#FFFFFF"/>
-  <path d="M35 31h8M35 36h6" fill="none" stroke="#167451" stroke-width="2.5" stroke-linecap="round"/>
+  <desc id="desc">午夜蓝圆角徽章内，荧光青紫渐变几何 W 与书签结构托起星芒节点。</desc>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B254A"/>
+      <stop offset="52%" stop-color="#0D142E"/>
+      <stop offset="100%" stop-color="#070B1A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="32" cy="18" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.2"/>
+      <stop offset="58%" stop-color="#6D5BFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#070B1A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#90A6DC" stop-opacity="0.65"/>
+      <stop offset="45%" stop-color="#3B4B7D" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#6A7FC0" stop-opacity="0.52"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="11" y1="22" x2="53" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2AF5C5"/>
+      <stop offset="46%" stop-color="#2FC6FA"/>
+      <stop offset="100%" stop-color="#7B61FF"/>
+    </linearGradient>
+    <linearGradient id="star" x1="25" y1="10" x2="39" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#37F7CB"/>
+      <stop offset="100%" stop-color="#60A5FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="15.5" fill="url(#bg)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="15.5" fill="url(#glow)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="15.5" fill="none" stroke="url(#rim)" stroke-width="1.35"/>
+  <!-- 顶点四芒星 -->
+  <path d="M32 9.5 Q33.2 14.8 38.2 16 Q33.2 17.2 32 22.5 Q30.8 17.2 25.8 16 Q30.8 14.8 32 9.5 Z" fill="url(#star)"/>
+  <!-- 几何 W + 书签主体（锐利建筑切角） -->
+  <g fill="none" stroke="url(#mark)" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="6">
+    <path d="M22.5 36.8 L12.5 22.2 L21 22.2 L27.4 31.2"/>
+    <path d="M41.5 36.8 L51.5 22.2 L43 22.2 L36.6 31.2"/>
+    <path d="M22.5 52 L22.5 36.8 L32 25.8 L41.5 36.8 L41.5 52 L32 45.8 Z"/>
+  </g>
 </svg>

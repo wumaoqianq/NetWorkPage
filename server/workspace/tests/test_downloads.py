@@ -56,10 +56,19 @@ class ExtensionDownloadTests(TestCase):
 
             win = self.client.get('/downloads/install-extension-windows.cmd?browser=chrome')
             self.assertEqual(win.status_code, 200)
-            win_text = win.content.decode('utf-8-sig')
+            win_text = win.content.decode('utf-8')
+            self.assertFalse(win.content.startswith(b'\xef\xbb\xbf'))
             self.assertIn('https://wumaoqian.top/downloads/website-workspace-extension.zip', win_text)
             self.assertIn(rel['sha256'], win_text)
+            self.assertIn('edge://extensions', win_text)
             self.assertIn('chrome://extensions', win_text)
+            self.assertIn('ego lite', win_text)
+            # 严禁在 Windows 批处理中使用 if (...) 括号块，防止含括号输出或目录名触发 cmd.exe 语法闪退
+            for line in win_text.splitlines():
+                stripped = line.strip().lower()
+                if stripped.startswith('if '):
+                    self.assertNotIn('(', stripped)
+                    self.assertNotIn(')', stripped)
 
             mac = self.client.get('/downloads/install-extension-macos.command')
             self.assertEqual(mac.status_code, 200)

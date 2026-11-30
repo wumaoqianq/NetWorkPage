@@ -168,7 +168,7 @@ export function DevicesSettings({ notify, presence }) {
         </button>
       </div>
       <p className="muted small-text">
-        一键助手会自动下载扩展包、校验 SHA-256、原地解压到固定目录并复制路径到剪贴板；首次在 <code>{managementUrl}</code> 点「加载解压缩的扩展」按 Ctrl+V 即可，后续升级双击助手覆写后点「重新加载」即可。
+        一键助手会自动下载扩展包、校验 SHA-256、原地解包到固定共享目录并复制路径到剪贴板。<strong>Edge、Chrome、ego lite 等全部 Chromium 浏览器均可同时加载这同一个目录</strong>，以后运行一次助手即可同步更新所有浏览器；若某个浏览器此前从旧目录加载，可在助手菜单选 [4] 直接拖入旧目录原地覆盖。
       </p>
 
       <p className="muted small-text" role="status" style={{ marginTop: 8 }}>
