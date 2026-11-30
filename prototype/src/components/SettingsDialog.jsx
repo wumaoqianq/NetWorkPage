@@ -32,7 +32,7 @@ export function SettingsDialog({ workspace, user, demo, extensionPresence, initi
   }
   return <Dialog title={titles[tab]} onClose={onClose} wide>
     <div className="settings-content">
-      {tab === 'data' && <DataSettings workspace={workspace} onConnectExtension={() => onSelect('devices')} />}
+      {tab === 'data' && <DataSettings user={user} workspace={workspace} onConnectExtension={() => onSelect('devices')} />}
       {['categories', 'collections'].includes(tab) && <OrganizationSettings key={tab} section={tab} workspace={workspace} />}
       {tab === 'devices' && <DevicesSettings notify={workspace.setToast} presence={extensionPresence} />}
       {['sharing', 'notifications'].includes(tab) && <SharingSettings key={tab} workspace={workspace} section={tab} onOpenMail={onOpenMail} onOpenSite={id => { const s = workspace.sites.find(item => item.id === id); if (s && onOpenSite) onOpenSite(s); }} onClose={onClose} />}

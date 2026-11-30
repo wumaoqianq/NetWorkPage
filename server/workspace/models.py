@@ -62,10 +62,17 @@ class Visit(Owned):
 
 class Invite(models.Model):
     token_hash = models.CharField(max_length=64, unique=True)
+    code_hint = models.CharField(max_length=32, blank=True, default='')
     email = models.EmailField(blank=True)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    note = models.CharField(max_length=120, blank=True, default='')
+    max_uses = models.PositiveIntegerField(default=1)
+    used_count = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='created_invites', on_delete=models.CASCADE)
+    used_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='used_invites', null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
     expires_at = models.DateTimeField()
-    used_at = models.DateTimeField(null=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
 
 
 class PairingCode(Owned):
