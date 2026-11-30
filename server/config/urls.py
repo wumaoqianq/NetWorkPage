@@ -23,6 +23,7 @@ urlpatterns = [
     path('api/auth/users/<int:pk>/reset-password', identity.user_reset_password),
     path('api/auth/audit-logs', identity.audit_logs),
     path('api/auth/password', identity.password),
+    path('api/auth/preferences', identity.preferences),
     path('api/auth/recover', identity.recover),
     path('api/workspace', library.workspace),
     path('api/workspace/revision', library.revision),

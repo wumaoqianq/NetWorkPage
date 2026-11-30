@@ -5,6 +5,7 @@ import { api } from './api.js';
 import { AuthPage } from './components/AuthPage.jsx';
 import { PublicShare } from './components/PublicShare.jsx';
 import { Dialog } from './components/Dialog.jsx';
+import { applyDocumentTheme, clearLastThemeHint } from './useTheme.js';
 import './auth.css';
 
 const demo = new URLSearchParams(location.search).get('demo') === '1';
@@ -21,7 +22,14 @@ export function Root() {
     setError('');
     try {
       const response = await api.request('/api/auth/session');
-      api.setCsrfToken(response.csrfToken); setSession(response);
+      api.setCsrfToken(response.csrfToken);
+      if (response.user) {
+        applyDocumentTheme(response.user.theme || 'light');
+      } else {
+        clearLastThemeHint();
+        applyDocumentTheme('light');
+      }
+      setSession(response);
     } catch (failure) { setError(failure.message); }
   }, []);
 
@@ -43,9 +51,15 @@ export function Root() {
   function authenticated(user, csrfToken) {
     if (csrfToken) api.setCsrfToken(csrfToken);
     if (!user) { load(); return; }
+    applyDocumentTheme(user.theme || 'light');
     clearAuthQuery();
     setSession(current => ({ ...current, setupRequired: false, user }));
   }
+
+  const updateUser = useCallback(nextUser => {
+    if (!nextUser) return;
+    setSession(current => (current ? { ...current, user: nextUser } : current));
+  }, []);
 
   async function logoutAndContinueLink() {
     await api.request('/api/auth/logout', { method: 'POST', body: {} });
@@ -69,7 +83,7 @@ export function Root() {
 
   const showLoggedInLinkDialog = !dismissedLinkNotice && Boolean(pendingInvite || pendingRecovery);
   return <>
-    <App key={session.user.id} user={session.user} onLogout={async () => { await api.request('/api/auth/logout', { method: 'POST', body: {} }); await load(); }} />
+    <App key={session.user.id} user={session.user} onUserUpdate={updateUser} onLogout={async () => { await api.request('/api/auth/logout', { method: 'POST', body: {} }); clearLastThemeHint(); applyDocumentTheme('light'); await load(); }} />
     {showLoggedInLinkDialog && (
       <Dialog title={pendingInvite ? '检测到邀请注册链接' : '检测到密码恢复链接'} onClose={() => { setDismissedLinkNotice(true); clearAuthQuery(); }}>
         <div className="confirm-body">

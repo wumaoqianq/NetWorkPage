@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from './api.js';
 
 export const THEMES = [
   { id: 'light', label: '极简雾白', desc: '现代冷白，清晰轻盈', group: 'classic' },
@@ -13,20 +14,83 @@ export const THEMES = [
 ];
 
 export const THEME_IDS = THEMES.map(t => t.id);
-const KEY = 'workspace-visual-theme-v1';
+const DEMO_KEY = 'workspace-visual-theme-v1:demo';
+const LAST_KEY = 'workspace-visual-theme-v1:last';
 
-export function useTheme() {
-  const [theme, setTheme] = useState(() => {
-    try {
-      const saved = localStorage.getItem(KEY);
-      return THEME_IDS.includes(saved) ? saved : 'light';
-    } catch { return 'light'; }
+export function normalizeTheme(value) {
+  return THEME_IDS.includes(value) ? value : 'light';
+}
+
+export function applyDocumentTheme(value) {
+  const safe = normalizeTheme(value);
+  document.documentElement.dataset.theme = safe;
+  return safe;
+}
+
+export function clearLastThemeHint() {
+  try { localStorage.removeItem(LAST_KEY); } catch { /* ignore */ }
+}
+
+function accountStorageKey(user, demo) {
+  if (demo) return DEMO_KEY;
+  return user?.id ? `workspace-visual-theme-v1:user:${user.id}` : '';
+}
+
+function readCachedTheme(key) {
+  if (!key) return '';
+  try {
+    const saved = localStorage.getItem(key);
+    return THEME_IDS.includes(saved) ? saved : '';
+  } catch { return ''; }
+}
+
+function writeCachedTheme(key, value) {
+  try {
+    if (key) localStorage.setItem(key, value);
+    localStorage.setItem(LAST_KEY, value);
+  } catch { /* ignore storage restrictions */ }
+}
+
+export function useTheme({ user = null, demo = false, onUserUpdate, onError } = {}) {
+  const storageKey = accountStorageKey(user, demo);
+  const [theme, setThemeState] = useState(() => {
+    if (!demo && user?.theme && THEME_IDS.includes(user.theme)) return user.theme;
+    return readCachedTheme(storageKey) || 'light';
   });
+  const requestSeq = useRef(0);
 
+  // 当切换账号或服务端返回账户主题时，始终以服务端账户配置为准
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem(KEY, theme); } catch { /* ignore storage restrictions */ }
-  }, [theme]);
+    const next = (!demo && user?.theme && THEME_IDS.includes(user.theme))
+      ? user.theme
+      : (readCachedTheme(storageKey) || 'light');
+    setThemeState(next);
+    applyDocumentTheme(next);
+    writeCachedTheme(storageKey, next);
+  }, [demo, user?.id, user?.theme, storageKey]);
+
+  const setTheme = useCallback(nextRaw => {
+    const next = normalizeTheme(nextRaw);
+    const previous = theme;
+    setThemeState(next);
+    applyDocumentTheme(next);
+    writeCachedTheme(storageKey, next);
+
+    if (demo || !user?.id) return;
+    const seq = ++requestSeq.current;
+    api.request('/api/auth/preferences', { method: 'PATCH', body: { theme: next } })
+      .then(res => {
+        if (seq !== requestSeq.current) return;
+        if (res?.user) onUserUpdate?.(res.user);
+      })
+      .catch(failure => {
+        if (seq !== requestSeq.current) return;
+        setThemeState(previous);
+        applyDocumentTheme(previous);
+        writeCachedTheme(storageKey, previous);
+        onError?.(failure.message || '保存主题偏好失败，请稍后重试');
+      });
+  }, [demo, user?.id, storageKey, theme, onUserUpdate, onError]);
 
   return { theme, setTheme, themes: THEMES };
 }

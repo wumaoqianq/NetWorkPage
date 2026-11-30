@@ -30,20 +30,41 @@ def body(request):
     return value
 
 
-def account_id_of(user):
-    cached = getattr(user, '_cached_account_id', None)
+VALID_THEMES = ('light', 'dark', 'teal', 'cyber', 'aurora', 'sunset', 'matrix', 'sakura', 'obsidian')
+
+
+def workspace_profile_of(user):
+    cached = getattr(user, '_cached_workspace_profile', None)
     if cached:
         return cached
     from workspace.library import defaults
     ws = defaults(user)
-    value = str(ws.public_id)
-    user._cached_account_id = value
-    return value
+    theme = ws.theme if ws.theme in VALID_THEMES else 'light'
+    profile = (str(ws.public_id), theme)
+    user._cached_workspace_profile = profile
+    return profile
+
+
+def account_id_of(user):
+    return workspace_profile_of(user)[0]
+
+
+def theme_of(user):
+    return workspace_profile_of(user)[1]
 
 
 def user_dto(user):
-    return {'id': user.pk, 'accountId': account_id_of(user), 'email': user.email, 'name': user.first_name or user.email,
-            'isAdmin': user.is_staff} if user and user.is_authenticated else None
+    if not (user and user.is_authenticated):
+        return None
+    account_id, theme = workspace_profile_of(user)
+    return {
+        'id': user.pk,
+        'accountId': account_id,
+        'email': user.email,
+        'name': user.first_name or user.email,
+        'isAdmin': user.is_staff,
+        'theme': theme,
+    }
 
 
 def client_address(request):

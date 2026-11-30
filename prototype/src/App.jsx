@@ -30,9 +30,9 @@ const formatDay = value => {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric' });
 };
 
-export function App({ demo = false, user, onLogout }) {
-  const { theme, setTheme } = useTheme();
+export function App({ demo = false, user, onUserUpdate, onLogout }) {
   const workspace = useWorkspace({ demo });
+  const { theme, setTheme } = useTheme({ user, demo, onUserUpdate, onError: workspace.setToast });
   const extensionPresence = useExtensionPresence(!demo);
   const cardPreferences = useCardPreferences({ user, demo, onError: workspace.setToast });
   const layout = useLayoutPreferences({ user, demo, onError: workspace.setToast });

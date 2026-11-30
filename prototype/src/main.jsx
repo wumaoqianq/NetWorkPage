@@ -9,13 +9,13 @@ import "./cards.css";
 import "./workspace-polish.css";
 import "./theme-system.css";
 
-import { THEME_IDS } from "./useTheme.js";
+import { applyDocumentTheme } from "./useTheme.js";
 
 try {
-  const savedTheme = localStorage.getItem("workspace-visual-theme-v1");
-  document.documentElement.dataset.theme = THEME_IDS.includes(savedTheme) ? savedTheme : "light";
+  const hint = localStorage.getItem("workspace-visual-theme-v1:last");
+  applyDocumentTheme(hint || "light");
 } catch {
-  document.documentElement.dataset.theme = "light";
+  applyDocumentTheme("light");
 }
 
 createRoot(document.getElementById("root")).render(

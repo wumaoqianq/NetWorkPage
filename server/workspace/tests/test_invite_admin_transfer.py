@@ -215,3 +215,38 @@ class InviteAdminAndFullSiteTransferTests(ApiTest):
         self.assertEqual(prev_rep['newSites'], 2)
         self.send(f"/api/admin/imports/{prev_rep['id']}/commit")
         self.assertEqual(Site.objects.filter(owner=self.a).count(), 1)
+
+    def test_account_theme_persists_per_user_and_survives_cross_device_and_export(self):
+        # 默认主题为 light
+        self.assertEqual(self.client.get('/api/auth/session').json()['user']['theme'], 'light')
+        # 非法主题名拒绝
+        self.assertEqual(self.send('/api/auth/preferences', {'theme': 'unknown-theme'}, 'patch').status_code, 400)
+        # 账户 A 设置 cyber 主题
+        res_a = self.send('/api/auth/preferences', {'theme': 'cyber'}, 'patch')
+        self.assertEqual(res_a.status_code, 200)
+        self.assertEqual(res_a.json()['user']['theme'], 'cyber')
+        # 模拟新设备登录账户 A，主题跟随账户自动为 cyber
+        device2 = Client()
+        login_a = device2.post('/api/auth/login', data={'email': self.a.email, 'password': PASSWORD}, content_type='application/json')
+        self.assertEqual(login_a.status_code, 200)
+        self.assertEqual(login_a.json()['user']['theme'], 'cyber')
+        # 账户 B 设置 sakura，与账户 A 完全隔离
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get('/api/auth/session').json()['user']['theme'], 'light')
+        self.assertEqual(self.send('/api/auth/preferences', {'theme': 'sakura'}, 'patch').status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/session').json()['user']['theme'], 'sakura')
+        self.assertEqual(device2.get('/api/auth/session').json()['user']['theme'], 'cyber')
+        # 全站导出与恢复保留各账户主题
+        self.client.force_login(self.a)
+        full = self.client.get('/api/admin/exports').json()
+        themes_by_email = {acc['email']: acc['theme'] for acc in full['accounts']}
+        self.assertEqual(themes_by_email[self.a.email], 'cyber')
+        self.assertEqual(themes_by_email[self.b.email], 'sakura')
+        b_email = self.b.email
+        self.b.delete()
+        prev = self.send('/api/admin/imports/preview', {'content': full, 'mode': 'merge'}).json()
+        self.send(f"/api/admin/imports/{prev['id']}/commit")
+        restored_b = User.objects.get(email=b_email)
+        c_b = Client()
+        c_b.force_login(restored_b)
+        self.assertEqual(c_b.get('/api/auth/session').json()['user']['theme'], 'sakura')

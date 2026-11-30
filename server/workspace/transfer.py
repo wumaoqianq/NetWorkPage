@@ -13,7 +13,7 @@ from workspace.models import (
     ImportJob, Site, Endpoint, Category, Collection, UserWorkspace,
     Friendship, UserBlock, MailMessage, AuditEvent,
 )
-from workspace.http import api, body, owned, account_id_of, ApiError
+from workspace.http import api, body, owned, account_id_of, theme_of, VALID_THEMES, ApiError
 from workspace.validation import normalized_site, text
 from workspace.library import site_dto, collection_dto, save_site, defaults
 from workspace.browser_bookmarks import browser_content, SOURCES
@@ -151,6 +151,7 @@ def export(request):
             'email': request.user.email,
             'name': request.user.first_name or request.user.email,
             'accountId': account_id_of(request.user),
+            'theme': theme_of(request.user),
         },
         'sites': [site_dto(site) for site in Site.objects.filter(owner=request.user)[:settings.MAX_SITES]],
         'collections': [collection_dto(c) for c in Collection.objects.filter(owner=request.user)],
@@ -181,6 +182,7 @@ def admin_export(request):
             'email': u.email,
             'name': u.first_name or u.email,
             'accountId': account_id_of(u),
+            'theme': theme_of(u),
             'isAdmin': bool(u.is_staff),
             'isActive': bool(u.is_active),
             'dateJoined': u.date_joined.isoformat() if u.date_joined else None,
@@ -361,6 +363,7 @@ def admin_import_preview(request):
             'email': email,
             'name': name,
             'accountId': parsed_aid,
+            'theme': raw_acc.get('theme') if raw_acc.get('theme') in VALID_THEMES else 'light',
             'isAdmin': is_admin,
             'isActive': is_active,
             'categories': categories,
@@ -519,9 +522,13 @@ def admin_import_commit(request, pk):
                 user.set_unusable_password()
                 user.save()
                 aid = acc.get('accountId')
+                acc_theme = acc.get('theme') if acc.get('theme') in VALID_THEMES else 'light'
                 if aid and not UserWorkspace.objects.filter(public_id=aid).exists():
-                    UserWorkspace.objects.create(owner=user, public_id=uuid.UUID(aid))
-                defaults(user)
+                    UserWorkspace.objects.create(owner=user, public_id=uuid.UUID(aid), theme=acc_theme)
+                ws = defaults(user)
+                if ws.theme != acc_theme:
+                    ws.theme = acc_theme
+                    ws.save(update_fields=['theme'])
                 created_accounts += 1
                 new_account_emails.append(email)
             else:
@@ -529,7 +536,11 @@ def admin_import_commit(request, pk):
                 if not user.first_name and acc['name']:
                     user.first_name = acc['name']
                     user.save(update_fields=['first_name'])
-                defaults(user)
+                ws = defaults(user)
+                acc_theme = acc.get('theme')
+                if mode == 'replace' and acc_theme in VALID_THEMES and ws.theme != acc_theme:
+                    ws.theme = acc_theme
+                    ws.save(update_fields=['theme'])
             email_user_map[email] = user
 
             if mode == 'replace':

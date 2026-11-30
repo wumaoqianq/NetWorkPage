@@ -16,7 +16,7 @@ from workspace.models import (
     SetupState, Invite, Device, PairingCode, RecoveryToken, AuditEvent,
     Site, Category, Collection, PreviewAsset, SiteIconAsset, OrphanedMedia,
 )
-from workspace.http import api, body, user_dto, digest, ApiError
+from workspace.http import api, body, user_dto, digest, ApiError, VALID_THEMES
 from workspace.validation import text, password_value
 from workspace.library import defaults
 
@@ -139,6 +139,24 @@ def signin(request):
 def signout(request):
     logout(request)
     return {'user': None}
+
+
+@api(['GET', 'PATCH', 'POST'], rate=60)
+def preferences(request):
+    ws = defaults(request.user)
+    if request.method == 'GET':
+        theme = ws.theme if ws.theme in VALID_THEMES else 'light'
+        return {'theme': theme}
+    data = body(request)
+    theme = text(data.get('theme', ''), 24, True)
+    if theme not in VALID_THEMES:
+        raise ApiError('不支持的主题风格', 'invalid_theme', 400)
+    if ws.theme != theme:
+        ws.theme = theme
+        ws.save(update_fields=['theme'])
+    if hasattr(request.user, '_cached_workspace_profile'):
+        delattr(request.user, '_cached_workspace_profile')
+    return {'theme': ws.theme, 'user': user_dto(request.user)}
 
 
 @api(['GET', 'POST'], admin=True, rate=30)
