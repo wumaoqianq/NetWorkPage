@@ -3,7 +3,7 @@ import os
 from urllib.parse import urlsplit
 from workspace import upgrade, update_requests
 from workspace.http import ApiError, api, body
-from workspace.management.commands.checkupdate import check_latest, load_cache
+from workspace.management.commands.checkupdate import check_latest, load_cache, notify_update_available
 
 
 @api(['GET'], admin=True)
@@ -44,6 +44,8 @@ def status(request):
         payload['lastCheck'] = cached.get('checkedAt')
         payload['upstream'] = cached.get('status', 'unknown')
         payload['available'] = cached.get('latest')
+        if cached.get('status') == 'update' and cached.get('latest'):
+            notify_update_available(payload['currentVersion'], payload['track'], cached['latest'], admins=[request.user])
     return payload
 
 

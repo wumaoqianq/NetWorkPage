@@ -161,6 +161,9 @@ def mail_dto(message, viewer, include_body=False):
 
 def unread_counts(user):
     from enhancements.models import Notification as ReminderNotification
+    if getattr(user, 'is_staff', False):
+        from workspace.management.commands.checkupdate import sync_cached_update_notification
+        sync_cached_update_notification(user)
     unread_mail = MailMessage.objects.filter(
         recipient=user, recipient_deleted=False, delivery_status='delivered', read_at__isnull=True,
     ).count()

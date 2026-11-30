@@ -36,6 +36,43 @@ def save_cache(payload):
     return payload
 
 
+def notify_update_available(current, track, latest, admins=None):
+    """发现可用新版本时向启用中的管理员推送站内通知（按版本号去重，绝不刷屏）。"""
+    version = (latest or {}).get('version')
+    if not version or current == 'unknown':
+        return
+    try:
+        from django.contrib.auth import get_user_model
+        from workspace.models import WorkspaceNotification
+        from workspace.social import create_notification
+
+        title = f'发现可用新版本 v{version}'
+        track_label = '预发布' if track == 'prerelease' else '稳定版'
+        desc = f'当前版本 {current} 可在线升级至 v{version}（{track_label}轨道），点击「前往更新」完成安全预检并安装。'
+        targets = admins if admins is not None else get_user_model().objects.filter(is_staff=True, is_active=True)
+        for admin in targets:
+            if not getattr(admin, 'is_staff', False) or not getattr(admin, 'is_active', False):
+                continue
+            if not WorkspaceNotification.objects.filter(owner=admin, kind='system_update', title=title).exists():
+                create_notification(admin, 'system_update', title, desc)
+    except Exception:
+        pass
+
+
+def sync_cached_update_notification(user):
+    """基于本地更新缓存为管理员补齐可用新版本通知（纯本地只读缓存检查，零网络阻塞）。"""
+    if not getattr(user, 'is_staff', False) or not getattr(user, 'is_active', False):
+        return
+    current = upgrade.current_version()
+    if current == 'unknown':
+        return
+    track = upgrade.release_track()
+    repo = upgrade.release_repo()
+    cached = load_cache(track=track, current=current, repo=repo)
+    if cached and cached.get('status') == 'update' and cached.get('latest'):
+        notify_update_available(current, track, cached['latest'], admins=[user])
+
+
 def check_latest(track, current, repo):
     try:
         releases = release_manifest.fetch_releases(repo)
@@ -43,8 +80,11 @@ def check_latest(track, current, repo):
     except (OSError, ValueError) as exc:
         return save_cache({'status': 'unavailable', 'current': current, 'track': track, 'repo': repo,
                            'error': f'{type(exc).__name__}: {exc}'[:300]})
-    return save_cache({'status': 'update' if picked else 'current', 'current': current,
-                       'track': track, 'repo': repo, 'latest': picked})
+    result = save_cache({'status': 'update' if picked else 'current', 'current': current,
+                         'track': track, 'repo': repo, 'latest': picked})
+    if picked:
+        notify_update_available(current, track, picked)
+    return result
 
 
 class Command(BaseCommand):

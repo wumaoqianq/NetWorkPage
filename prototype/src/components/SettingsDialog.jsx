@@ -35,7 +35,7 @@ export function SettingsDialog({ workspace, user, demo, extensionPresence, initi
       {tab === 'data' && <DataSettings user={user} workspace={workspace} onConnectExtension={() => onSelect('devices')} />}
       {['categories', 'collections'].includes(tab) && <OrganizationSettings key={tab} section={tab} workspace={workspace} />}
       {tab === 'devices' && <DevicesSettings notify={workspace.setToast} presence={extensionPresence} />}
-      {['sharing', 'notifications'].includes(tab) && <SharingSettings key={tab} workspace={workspace} section={tab} onOpenMail={onOpenMail} onOpenSite={id => { const s = workspace.sites.find(item => item.id === id); if (s && onOpenSite) onOpenSite(s); }} onClose={onClose} />}
+      {['sharing', 'notifications'].includes(tab) && <SharingSettings key={tab} workspace={workspace} section={tab} onOpenMail={onOpenMail} onOpenSite={id => { const s = workspace.sites.find(item => item.id === id); if (s && onOpenSite) onOpenSite(s); }} onOpenUpdates={user.isAdmin ? () => onSelect('updates') : undefined} onClose={onClose} />}
       {tab === 'account' && <AccountSettings user={user} onLogout={onLogout} notify={workspace.setToast} />}
       {tab === 'admin' && <AdminSettings user={user} notify={workspace.setToast} />}
       {tab === 'updates' && <UpdateSettings />}

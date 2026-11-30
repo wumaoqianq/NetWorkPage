@@ -68,3 +68,21 @@ class WebUpdateApiTests(ApiTest):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()['accepted'])
         enqueue.assert_called_once_with('apply', '1.11.0', '1.10.0')
+
+    def test_available_update_notifies_admins_once_and_skips_regular_users(self):
+        from workspace.management.commands import checkupdate
+        from workspace.models import WorkspaceNotification
+
+        releases = [{'version': '1.12.9', 'tag': 'v1.12.9', 'prerelease': False,
+                     'url': 'https://github.com/wumaoqianq/NetWorkPage/releases/tag/v1.12.9',
+                     'publishedAt': '2026-11-30T00:00:00Z'}]
+        with patch('workspace.release_manifest.fetch_releases', return_value=releases), \
+                patch.object(checkupdate, 'save_cache', side_effect=lambda p: p):
+            res = checkupdate.check_latest('stable', '1.12.1', 'wumaoqianq/NetWorkPage')
+            self.assertEqual(res['status'], 'update')
+            # 二次检查同版本不重复推送
+            checkupdate.check_latest('stable', '1.12.1', 'wumaoqianq/NetWorkPage')
+
+        admin_notes = WorkspaceNotification.objects.filter(owner=self.a, kind='system_update', title='发现可用新版本 v1.12.9')
+        self.assertEqual(admin_notes.count(), 1)
+        self.assertEqual(WorkspaceNotification.objects.filter(owner=self.b, kind='system_update').count(), 0)

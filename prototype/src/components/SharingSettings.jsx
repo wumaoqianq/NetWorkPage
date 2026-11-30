@@ -18,11 +18,12 @@ const KIND_META = {
   friend_accepted: { label: '好友通过', tone: 'success' },
   security_event: { label: '安全提醒', tone: 'danger' },
   invite_used: { label: '邀请注册', tone: 'success' },
+  welcome: { label: '欢迎加入', tone: 'success' },
   system_update: { label: '系统更新', tone: 'info' },
   reminder: { label: '到期提醒', tone: 'warm' },
 };
 
-export function SharingSettings({ workspace, section, onOpenMail, onOpenSite, onClose }) {
+export function SharingSettings({ workspace, section, onOpenMail, onOpenSite, onOpenUpdates, onClose }) {
   const [shares, setShares] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [target, setTarget] = useState('');
@@ -87,6 +88,7 @@ export function SharingSettings({ workspace, section, onOpenMail, onOpenSite, on
               <p>{item.description}</p>
             </div>
             <div className="notification-actions">
+              {item.kind === 'system_update' && onOpenUpdates && <button type="button" className="text-button" onClick={() => { if (!item.read) void api.request(`/api/notifications/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { read: true } }).then(() => workspace.refreshCounts()).catch(() => {}); onOpenUpdates(); }}>前往更新</button>}
               {item.mailId && onOpenMail && <button type="button" className="text-button" onClick={() => { if (!item.read) void api.request(`/api/notifications/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { read: true } }).then(() => workspace.refreshCounts()).catch(() => {}); if (onClose) onClose(); onOpenMail(item.mailId); }}>查看信件</button>}
               {item.siteId && !item.mailId && onOpenSite && <button type="button" className="text-button" onClick={() => { if (onClose) onClose(); onOpenSite(item.siteId); }}>查看网站</button>}
               {!item.read && <button type="button" className="text-button" disabled={busy} onClick={() => action(async () => { await api.request(`/api/notifications/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { read: true } }); await load(); })}>标为已读</button>}
