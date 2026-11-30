@@ -292,3 +292,26 @@ class WorkspaceNotification(Owned):
 
     class Meta:
         indexes = [models.Index(fields=['owner', '-created_at'])]
+
+
+class MailFileAttachment(models.Model):
+    """通信箱任意类型文件附件：单文件/单信上限 2.5GiB，独立缓存于 mail_cache，默认 24 小时过期自动清理。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    uploader = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='uploaded_mail_files', on_delete=models.CASCADE)
+    mail = models.ForeignKey(MailMessage, related_name='file_attachments', null=True, blank=True, on_delete=models.CASCADE)
+    original_name = models.CharField(max_length=255)
+    mime = models.CharField(max_length=120, default='application/octet-stream')
+    size = models.BigIntegerField()
+    uploaded_bytes = models.BigIntegerField(default=0)
+    storage_key = models.CharField(max_length=120, unique=True)
+    status = models.CharField(max_length=20, default='uploading')
+    expires_at = models.DateTimeField()
+    cleaned_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['mail', 'created_at']),
+            models.Index(fields=['status', 'expires_at']),
+            models.Index(fields=['uploader', 'mail', 'status']),
+        ]

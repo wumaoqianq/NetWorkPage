@@ -1,6 +1,7 @@
 """好友关系、黑名单、邮箱风格站内分享信件与统一站内通知。"""
 import re
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -10,10 +11,14 @@ from django.http import FileResponse
 from django.utils import timezone
 
 from workspace.http import ApiError, account_id_of, api, body, owned
+from workspace.mail_files import (
+    MAX_FILES_PER_MAIL, file_dto, is_attachment_available, max_bytes as mail_file_max_bytes,
+    maybe_cleanup_expired_mail_files, purge_mail_attachments, ttl_hours as mail_file_ttl_hours,
+)
 from workspace.media import media_path, publish_images, quota_used
 from workspace.models import (
-    Category, Collection, Endpoint, Friendship, MailMessage, PreviewAsset, Site, SiteIconAsset,
-    UserBlock, UserWorkspace, WorkspaceNotification,
+    Category, Collection, Endpoint, Friendship, MailFileAttachment, MailMessage, PreviewAsset, Site,
+    SiteIconAsset, UserBlock, UserWorkspace, WorkspaceNotification,
 )
 from workspace.validation import normalized_site, safe_url, string_list, text
 
@@ -268,6 +273,7 @@ def mail_dto(message, viewer, include_body=False):
         1 if a.get('type') == 'site' else len(a.get('sites', []))
         for a in attachments
     )
+    file_records = list(message.file_attachments.all()) if hasattr(message, '_prefetched_objects_cache') and 'file_attachments' in message._prefetched_objects_cache else list(message.file_attachments.order_by('created_at'))
     data = {
         'id': str(message.pk),
         'sender': peer_dto(message.sender),
@@ -284,11 +290,13 @@ def mail_dto(message, viewer, include_body=False):
         'starred': message.recipient_starred if not is_sender else False,
         'attachmentCount': len(attachments),
         'siteCount': site_total,
+        'fileCount': len(file_records),
         'createdAt': message.created_at.isoformat(),
     }
     if include_body:
         data['body'] = message.body
         data['attachments'] = _enrich_mail_attachments(message)
+        data['files'] = [file_dto(f) for f in file_records]
     return data
 
 
@@ -467,6 +475,7 @@ def block_remove(request, user_id):
 @api(['GET', 'POST'], rate=120)
 def mail_box(request):
     if request.method == 'GET':
+        maybe_cleanup_expired_mail_files()
         box = request.GET.get('box', 'inbox')
         query = (request.GET.get('q') or '').strip()
         if box == 'sent':
@@ -486,7 +495,7 @@ def mail_box(request):
                 | Q(sender__email__icontains=query) | Q(sender__first_name__icontains=query)
                 | Q(recipient__email__icontains=query) | Q(recipient__first_name__icontains=query)
             )
-        records = qs.select_related('sender', 'recipient').order_by('-created_at')[:100]
+        records = qs.select_related('sender', 'recipient').prefetch_related('file_attachments').order_by('-created_at')[:100]
         sent_count = MailMessage.objects.filter(sender=request.user, sender_deleted=False).count()
         return {
             'messages': [mail_dto(m, request.user) for m in records],
@@ -556,10 +565,37 @@ def mail_box(request):
             raise ApiError(f'单封信件最多附带 {MAX_ATTACHMENT_SITES} 个网站')
         attachments.append({'type': 'data_bundle', 'label': label, 'sites': bundle_sites})
 
-    if not content and not attachments:
-        raise ApiError('请填写信件正文或附加至少一项要分享的内容')
+    file_ids = string_list(data.get('fileAttachmentIds', []), maximum=MAX_FILES_PER_MAIL, limit=64) if data.get('fileAttachmentIds') else []
+
+    if not content and not attachments and not file_ids:
+        raise ApiError('请填写信件正文或附加至少一项要分享的内容/文件')
 
     with transaction.atomic():
+        file_records = []
+        if file_ids:
+            now = timezone.now()
+            parsed_ids = []
+            for raw_fid in file_ids:
+                try:
+                    parsed_ids.append(uuid.UUID(raw_fid))
+                except ValueError:
+                    raise ApiError('文件附件编号格式不正确')
+            found_map = {
+                str(f.pk): f
+                for f in MailFileAttachment.objects.filter(uploader=request.user, mail__isnull=True, pk__in=parsed_ids)
+            }
+            if len(found_map) != len(set(str(x) for x in parsed_ids)):
+                raise ApiError('部分文件附件不存在、已被使用或已过期，请重新上传')
+            total_file_bytes = 0
+            for raw_fid in file_ids:
+                f = found_map[str(uuid.UUID(raw_fid))]
+                if not is_attachment_available(f, now):
+                    raise ApiError(f'文件「{f.original_name}」未上传完成或已过期，请重新上传')
+                total_file_bytes += f.size
+                file_records.append(f)
+            if total_file_bytes > mail_file_max_bytes():
+                raise ApiError(f'单封信件文件附件总大小不能超过 {mail_file_max_bytes() / (1024 ** 3):.1f} GB', 'file_too_large', 413)
+
         if is_blocked(request.user, recipient):
             raise ApiError('你已将对方加入黑名单，请先解除拉黑后再发送', 'blocked', 403)
         blocked_by_peer = is_blocked(recipient, request.user)
@@ -570,6 +606,14 @@ def mail_box(request):
                 attachments=attachments, delivery_status='failed',
                 failure_reason='对方已拒收该信件（黑名单拦截）', is_friend_delivery=False,
             )
+            if file_records:
+                now = timezone.now()
+                for f in file_records:
+                    f.mail = msg
+                    f.status = 'expired'
+                    f.cleaned_at = now
+                    f.save(update_fields=['mail', 'status', 'cleaned_at'])
+                purge_mail_attachments(msg)
             create_notification(
                 request.user, 'mail_failed', '信件发送失败',
                 f'发往 {peer_dto(recipient)["name"]} 的信件《{subject}》发送失败：对方已拒收该信件。',
@@ -581,7 +625,18 @@ def mail_box(request):
             sender=request.user, recipient=recipient, subject=subject, body=content,
             attachments=attachments, delivery_status='delivered', is_friend_delivery=friend_flag,
         )
-        summary_suffix = f'（附带 {total_sites} 个网站分享）' if total_sites else ''
+        if file_records:
+            exp = timezone.now() + timedelta(hours=mail_file_ttl_hours())
+            for f in file_records:
+                f.mail = msg
+                f.expires_at = exp
+                f.save(update_fields=['mail', 'expires_at'])
+        parts = []
+        if total_sites:
+            parts.append(f'{total_sites} 个网站')
+        if file_records:
+            parts.append(f'{len(file_records)} 个文件附件')
+        summary_suffix = f'（附带{"、".join(parts)}）' if parts else ''
         sender_name = peer_dto(request.user)['name']
         create_notification(
             recipient, 'mail_received', '收到新站内信件',
@@ -644,6 +699,7 @@ def mail_detail(request, pk):
         else:
             msg.sender_deleted = True
         if msg.sender_deleted and (msg.recipient_deleted or msg.delivery_status == 'failed'):
+            purge_mail_attachments(msg)
             msg.delete()
         else:
             msg.save(update_fields=['sender_deleted', 'recipient_deleted'])

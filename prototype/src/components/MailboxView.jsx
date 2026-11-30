@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Check, CheckCircle, Copy, DownloadSimple, Envelope, EnvelopeOpen, Image as ImageIcon, MagnifyingGlass,
-  PaperPlaneTilt, Prohibit, Star, Trash, UserMinus, UserPlus, Users, WarningCircle, X,
+  Check, CheckCircle, Copy, DownloadSimple, Envelope, EnvelopeOpen, File as FileIcon, Image as ImageIcon, MagnifyingGlass,
+  PaperPlaneTilt, Paperclip, Prohibit, Star, Trash, UserMinus, UserPlus, Users, WarningCircle, X,
 } from '@phosphor-icons/react';
 import { api } from '../api.js';
 import { SiteIcon } from './SiteIcon.jsx';
@@ -16,6 +16,23 @@ function formatTime(iso) {
 function shortId(value) {
   const s = String(value || '');
   return s.length > 13 ? `${s.slice(0, 8)}…${s.slice(-4)}` : s;
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 ** 3) return `${(n / (1024 ** 2)).toFixed(1)} MB`;
+  return `${(n / (1024 ** 3)).toFixed(2)} GB`;
+}
+
+function formatRemaining(seconds) {
+  const s = Math.max(0, Number(seconds || 0));
+  if (s <= 0) return '已过期';
+  const hours = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  if (hours > 0) return `剩余约 ${hours} 小时 ${mins} 分钟`;
+  return `剩余约 ${Math.max(1, mins)} 分钟`;
 }
 
 export function MailboxView({ workspace, user, demo = false, initialMailId = null, onCompose, onClearInitialMail }) {
@@ -303,9 +320,10 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
                   </div>
                   <div className="mail-row-subject">{msg.subject}</div>
                   <div className="mail-row-bottom">
-                    <span className="mail-preview">{msg.preview || (msg.siteCount ? `附带 ${msg.siteCount} 个网站分享` : '无正文')}</span>
+                    <span className="mail-preview">{msg.preview || (msg.siteCount ? `附带 ${msg.siteCount} 个网站分享` : msg.fileCount ? `附带 ${msg.fileCount} 个文件附件` : '无正文')}</span>
                     <div className="mail-badges">
                       {msg.siteCount > 0 && <span className="mail-chip">含 {msg.siteCount} 站</span>}
+                      {msg.fileCount > 0 && <span className="mail-chip info">含 {msg.fileCount} 文件</span>}
                       {folder === 'sent' && (msg.deliveryStatus === 'failed'
                         ? <span className="mail-chip danger">发送失败</span>
                         : msg.acceptedAt ? <span className="mail-chip success">已收取</span>
@@ -345,6 +363,36 @@ export function MailboxView({ workspace, user, demo = false, initialMailId = nul
           {detail.direction === 'inbox' && detail.acceptedAt && <div className="mail-status-banner success"><CheckCircle size={17} /><span>你已于 {formatTime(detail.acceptedAt)} 从此信件收取了 {detail.acceptedCount} 个网站</span></div>}
 
           {detail.body && <div className="mail-body preserve-lines">{detail.body}</div>}
+
+          {detail.files?.length > 0 && <div className="mail-attachments mail-files-section">
+            <div className="mail-attachments-head">
+              <h3><Paperclip size={15} style={{ verticalAlign: -2, marginRight: 5 }} />文件附件（共 {detail.files.length} 个 · 服务器缓存 24 小时）</h3>
+            </div>
+            <div className="mail-attachment-list">
+              {detail.files.map(file => (
+                <div className={`mail-attachment-card mail-file-download-card ${file.expired ? 'is-expired' : ''}`} key={file.id}>
+                  <div className="mail-site-head">
+                    <div className="mail-file-badge-icon"><FileIcon size={20} /></div>
+                    <div className="mail-attachment-info">
+                      <strong>{file.name}</strong>
+                      <p>
+                        {formatBytes(file.size)}
+                        {' · '}
+                        {file.expired ? '已超过 24 小时缓存期，文件已被服务器自动清理' : `${formatRemaining(file.remainingSeconds)}（过期时间：${formatTime(file.expiresAt)}）`}
+                      </p>
+                    </div>
+                  </div>
+                  {file.expired ? (
+                    <span className="mail-chip danger">已过期清理</span>
+                  ) : (
+                    <a className="primary-button small-btn" href={file.downloadUrl} download={file.name}>
+                      <DownloadSimple size={14} />下载文件
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>}
 
           {detail.attachments?.length > 0 && <div className="mail-attachments">
             <div className="mail-attachments-head">

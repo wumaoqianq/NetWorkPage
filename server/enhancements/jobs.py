@@ -43,7 +43,9 @@ def run_jobs(limit=10):
                     monitor.save(update_fields=['enabled', 'next_check_at'])
             processed += 1
         from workspace.icon_jobs import run_icon_jobs
+        from workspace.mail_files import cleanup_expired_mail_files
         icon_jobs_result = run_icon_jobs(limit=min(4, max(1, limit)))
-        return {'processed': processed, 'iconJobs': icon_jobs_result}
+        mail_files_gc = cleanup_expired_mail_files()
+        return {'processed': processed, 'iconJobs': icon_jobs_result, 'mailFilesGc': mail_files_gc}
     finally:
         JobLease.objects.filter(pk=1).update(expires_at=timezone.now())

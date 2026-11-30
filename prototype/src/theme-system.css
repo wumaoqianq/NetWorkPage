@@ -1754,6 +1754,69 @@ body {
 }
 .mail-mini-preview-btn img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
+/* 通信箱 2.5GB 分片文件附件上传与下载样式 */
+.compose-files-area { display: grid; gap: 10px; }
+.mail-file-dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 14px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--line-strong);
+  background: var(--surface);
+  text-align: center;
+  color: var(--ink-secondary);
+  transition: border-color 0.16s, background-color 0.16s;
+}
+.mail-file-dropzone.is-dragover {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+.mail-file-dropzone p { font-size: 13px; font-weight: 600; color: var(--ink); }
+.mail-file-dropzone small { font-size: 11.5px; color: var(--muted); max-width: 460px; line-height: 1.6; }
+.mail-file-list { display: grid; gap: 8px; }
+.mail-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.mail-file-row.error { border-color: var(--danger-line); background: var(--danger-soft); }
+.mail-file-icon { color: var(--green); flex-shrink: 0; }
+.mail-file-copy { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.mail-file-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mail-file-title strong { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-file-title span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.mail-file-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+.mail-file-progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-solid);
+  transition: width 0.16s ease;
+}
+.mail-file-download-card { align-items: center; }
+.mail-file-download-card.is-expired { opacity: 0.72; }
+.mail-file-badge-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  border: 1px solid var(--green-line);
+  flex-shrink: 0;
+}
+
 /* 响应式 */
 @media (max-width: 1120px) {
   .topbar-tool-button { width: 36px; min-width: 36px; padding: 0; }

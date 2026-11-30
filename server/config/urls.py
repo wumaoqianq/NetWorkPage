@@ -1,5 +1,5 @@
 from django.urls import path, re_path, include
-from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social
+from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social, mail_files
 from workspace.frontend import frontend
 from workspace.downloads import extension_zip
 from workspace.native_bookmarks import import_batch
@@ -45,6 +45,11 @@ urlpatterns = [
     path('api/blocks', social.blocks),
     path('api/blocks/<int:user_id>', social.block_remove),
     path('api/mail', social.mail_box),
+    path('api/mail/files/init', mail_files.file_init),
+    path('api/mail/files/<str:pk>/chunk', mail_files.file_chunk),
+    path('api/mail/files/<str:pk>/complete', mail_files.file_complete),
+    path('api/mail/files/<str:pk>/download', mail_files.file_download),
+    path('api/mail/files/<str:pk>', mail_files.file_delete),
     path('api/mail/<str:pk>', social.mail_detail),
     path('api/mail/<str:pk>/accept', social.mail_accept),
     path('api/mail/<str:pk>/media/<int:att_idx>/<int:site_idx>/<str:kind>', social.mail_media),

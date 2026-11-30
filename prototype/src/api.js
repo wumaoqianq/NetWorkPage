@@ -3,17 +3,23 @@ export function createApi({ fetcher = (...args) => fetch(...args), cookie = () =
   let csrfToken = '';
   return {
     setCsrfToken(value) { csrfToken = value || ''; },
-    async request(path, { method = 'GET', body, form, raw = false, headers = {} } = {}) {
+    async request(path, { method = 'GET', body, form, binary, raw = false, headers = {}, signal, timeoutMs = 30000 } = {}) {
       if (!path.startsWith('/api/')) throw new Error('只允许请求本站 API');
       const tokenCookie = cookie().split(';').map(value => value.trim()).find(value => value.startsWith('csrftoken='));
       const token = tokenCookie ? tokenCookie.slice('csrftoken='.length) : csrfToken;
       const requestHeaders = { Accept: 'application/json', ...headers };
-      if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+      if (binary !== undefined) requestHeaders['Content-Type'] = headers['Content-Type'] || 'application/octet-stream';
+      else if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
       if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) requestHeaders['X-CSRFToken'] = token;
       // multipart 由浏览器设置带 boundary 的 Content-Type，不能手动指定。
-      const payload = form !== undefined ? form : body === undefined ? undefined : JSON.stringify(body);
+      const payload = binary !== undefined ? binary : form !== undefined ? form : body === undefined ? undefined : JSON.stringify(body);
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 30000);
+      const onAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      }
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const response = await fetcher(path, { method, headers: requestHeaders, credentials: 'same-origin', body: payload, signal: controller.signal });
         if (response.ok && raw) return response;
@@ -28,10 +34,20 @@ export function createApi({ fetcher = (...args) => fetch(...args), cookie = () =
         }
         return data;
       } catch (error) {
-        if (error.name === 'AbortError') throw new Error('请求超时，请检查连接后重试');
+        if (error.name === 'AbortError') {
+          if (signal?.aborted) {
+            const cancelled = new Error('已取消上传');
+            cancelled.code = 'aborted';
+            throw cancelled;
+          }
+          throw new Error('请求超时，请检查连接后重试');
+        }
         if (error instanceof TypeError) throw new Error('无法连接服务，请检查网络或服务是否启动');
         throw error;
-      } finally { clearTimeout(timer); }
+      } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onAbort);
+      }
     },
   };
 }
