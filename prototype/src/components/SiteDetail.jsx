@@ -4,7 +4,7 @@ import { Dialog } from './Dialog.jsx';
 import { SiteIcon } from './SiteIcon.jsx';
 import { SiteOperations } from './SiteOperations.jsx';
 import { ScreenshotViewer } from './ScreenshotViewer.jsx';
-import { canRefreshSiteIcon, getDefaultEndpoint, getIcon, iconJobState } from '../model.js';
+import { canRefreshSiteIcon, canViewScreenshot, getDefaultEndpoint, getIcon, iconJobState } from '../model.js';
 
 function Account({ account, notify, site, onOpen }) {
   const [shown, setShown] = useState(false);
@@ -24,8 +24,10 @@ export function SiteDetail({ site, demo = false, onClose, onEdit, onOpen, onPatc
   const iconJob = iconJobState(site);
   const defaultEntry = getDefaultEndpoint(site);
   const source = { manual: '手动', page_meta: '页面描述', server_meta: '服务器元信息', none: '无' }[site.descriptionSource || 'none'];
+  const hasScreenshot = canViewScreenshot(site);
   return <Dialog title="网站详情" onClose={onClose} drawer>
-    <div className="drawer-content"><ScreenshotViewer site={site} inline onRefreshMetadata={onRefresh} /><div className="detail-brand"><SiteIcon site={site} /><div><h3>{site.name}</h3><p>{new URL(defaultEntry.url).host}</p></div><button className={`icon-button pin-toggle ${site.pinned ? 'selected' : ''}`} aria-label={site.pinned ? '取消置顶' : '置顶网站'} onClick={() => onPatch(site.id, { pinned: !site.pinned })}><PushPin size={21} weight={site.pinned ? 'fill' : 'regular'} /></button></div>
+    <div className="drawer-content"><div className="detail-brand"><SiteIcon site={site} /><div><h3>{site.name}</h3><p>{new URL(defaultEntry.url).host}</p></div><button className={`icon-button pin-toggle ${site.pinned ? 'selected' : ''}`} aria-label={site.pinned ? '取消置顶' : '置顶网站'} onClick={() => onPatch(site.id, { pinned: !site.pinned })}><PushPin size={21} weight={site.pinned ? 'fill' : 'regular'} /></button></div>
+      {hasScreenshot && <ScreenshotViewer site={site} inline onRefreshMetadata={onRefresh} />}
       <div className="detail-tabs"><button className={tab === 'details' ? 'selected' : ''} onClick={() => setTab('details')}>网站资料</button><button className={tab === 'accounts' ? 'selected' : ''} onClick={() => setTab('accounts')}>账号说明 <span>{site.accounts?.length || 0}</span></button>{!demo && <button className={tab === 'operations' ? 'selected' : ''} onClick={() => setTab('operations')}>状态与提醒</button>}</div>
       {tab === 'details' ? <>
         <section className="detail-section"><div className="section-heading"><h4>简介</h4><button className="text-button" onClick={() => onEdit(site)}>编辑</button></div><p>{site.description || '暂无简介。简介描述网站是什么，不会自动复制“我的用途”。'}</p><small className="muted">来源：{source}{site.descriptionUpdatedAt ? ` · 更新于 ${new Date(site.descriptionUpdatedAt).toLocaleString('zh-CN')}` : ''}</small></section>

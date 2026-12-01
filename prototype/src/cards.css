@@ -31,7 +31,6 @@
 .address-path { display: none; }
 .card-copy-error { margin: 2px 0 0; color: #9b3e38; font-size: 11.5px; text-align: center; overflow-wrap: anywhere; }
 .site-description { display: none; margin-top: 5px; padding: 0 2px; overflow: hidden; color: #46535e; font-size: 12.5px; line-height: 19px; text-align: center; overflow-wrap: anywhere; }
-.deck-summary-mark { display: inline-grid; place-items: center; margin-right: 4px; padding: 0 4px; border-radius: 4px; background: var(--green-soft); color: var(--green-dark); font-size: 10px; line-height: 16px; font-style: normal; vertical-align: 1px; }
 .card-tags { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; margin-top: 6px; overflow: hidden; }
 .category-chip { display: inline-flex; align-items: center; max-width: 120px; padding: 2px 7px; border: 1px solid var(--green-line); border-radius: 6px; background: var(--green-soft); color: #05654f; font-size: 11px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-tags > span:not(.category-chip) { max-width: 100px; padding: 2px 6px; overflow: hidden; border-radius: 6px; background: #f2f4f3; color: #55626c; font-size: 11px; line-height: 17px; white-space: nowrap; text-overflow: ellipsis; }
@@ -109,7 +108,8 @@
 .sidebar-density-toggle button.selected { background: var(--green-soft); color: var(--green-dark); }
 
 /* 截图查看器（沿用已验收行为，只调整标题与工具栏间距） */
-.dialog:has(.screenshot-viewer) { width: min(1120px, 94vw); max-height: 92dvh; }
+/* 只放大独立截图查看器；详情抽屉内嵌的截图不应把抽屉撑成 1120px 大弹窗 */
+.dialog:not(.drawer):has(.screenshot-viewer) { width: min(1120px, 94vw); max-height: 92dvh; }
 .screenshot-viewer { display: flex; flex-direction: column; min-height: 0; gap: 10px; }
 .viewer-subtitle { margin: 0; color: var(--muted); font-size: 13px; }
 .viewer-source { color: var(--muted); font-size: 12px; }
@@ -141,8 +141,9 @@
   .list-card .card-shell { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto auto auto; min-height: 0; }
   .list-card .card-footer { grid-column: 1 / 3; grid-row: 4; min-height: 40px; border-left: 0; border-top: 1px solid #f0f2f0; padding: 6px 0 0; }
   .display-settings-panel { right: 0; width: min(280px, calc(100vw - 32px)); }
-  .dialog:has(.screenshot-viewer) { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .dialog:not(.drawer):has(.screenshot-viewer) { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .viewer-canvas { min-height: 0; flex: 1; max-height: none; }
+  .inline-viewer .viewer-canvas { flex: none; min-height: 160px; max-height: 42dvh; }
   .viewer-image.fit { max-height: 100%; }
   .viewer-toolbar { position: sticky; bottom: 0; padding: 8px 0; background: #fff; }
   .viewer-toolbar button, .screenshot-button, .open-site { min-height: 44px; }

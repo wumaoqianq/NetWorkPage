@@ -770,11 +770,6 @@ body {
 .release-facts, .extension-help li { color: var(--ink-secondary); }
 .release-notes { background: var(--surface); border: 1px solid var(--line); color: var(--ink-secondary); }
 .unsaved-warning { background: var(--warm-soft); border-color: var(--warm-line); color: var(--ink); }
-.deck-summary-mark {
-  background: var(--green-soft);
-  color: var(--green-dark);
-  border-radius: 5px;
-}
 .card-tags > span,
 .card-tags > button,
 .tags > span,
@@ -851,10 +846,16 @@ body {
 .field input, .field select, .field textarea,
 .entry-form > input, .entry-url-row > input, .entry-url-row > select,
 .inline-form input, .social-form input, .compose-picker > input {
-  background: var(--surface-subtle);
+  /* 输入框用实底 + 描边，与外层浅灰分组卡（entry-form 等）形成清晰的两级层次 */
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   color: var(--ink);
   border-radius: 9px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field input:hover:not(:focus):not(:disabled), .field select:hover:not(:focus):not(:disabled), .field textarea:hover:not(:focus):not(:disabled),
+.entry-form > input:hover:not(:focus), .entry-url-row > input:hover:not(:focus), .entry-url-row > select:hover:not(:focus) {
+  border-color: color-mix(in srgb, var(--line-strong) 60%, var(--ink-secondary));
 }
 .field input:focus, .field select:focus, .field textarea:focus,
 .inline-form input:focus, .social-form input:focus, .compose-picker > input:focus {
@@ -1280,14 +1281,12 @@ body {
 :root[data-theme='cyber'] .social-card {
   backdrop-filter: blur(12px);
 }
-:root[data-theme='cyber'] .primary-button,
-:root[data-theme='cyber'] .filter-chips > button.selected {
+:root[data-theme='cyber'] .primary-button {
   background: linear-gradient(135deg, #ff2e93 0%, #9333ea 100%);
   border-color: rgba(255, 92, 174, 0.65);
   box-shadow: 0 4px 18px rgba(255, 46, 147, 0.34);
 }
-:root[data-theme='cyber'] .primary-button:hover,
-:root[data-theme='cyber'] .filter-chips > button.selected:hover {
+:root[data-theme='cyber'] .primary-button:hover {
   filter: brightness(1.08);
   box-shadow: 0 6px 24px rgba(255, 46, 147, 0.45);
 }
@@ -1306,8 +1305,7 @@ body {
 :root[data-theme='aurora'] .sidebar {
   backdrop-filter: blur(14px);
 }
-:root[data-theme='aurora'] .primary-button,
-:root[data-theme='aurora'] .filter-chips > button.selected {
+:root[data-theme='aurora'] .primary-button {
   background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
   border-color: rgba(52, 211, 153, 0.55);
   box-shadow: 0 4px 18px rgba(16, 185, 129, 0.32);
@@ -1318,8 +1316,7 @@ body {
 }
 
 /* 落日流金：珊瑚琥珀到晚霞玫红渐变 */
-:root[data-theme='sunset'] .primary-button,
-:root[data-theme='sunset'] .filter-chips > button.selected {
+:root[data-theme='sunset'] .primary-button {
   background: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
   border-color: rgba(251, 146, 60, 0.55);
   box-shadow: 0 4px 18px rgba(249, 115, 22, 0.34);
@@ -1343,8 +1340,7 @@ body {
 :root[data-theme='matrix'] .site-address {
   font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-:root[data-theme='matrix'] .primary-button,
-:root[data-theme='matrix'] .filter-chips > button.selected {
+:root[data-theme='matrix'] .primary-button {
   box-shadow: 0 0 16px rgba(0, 230, 118, 0.32);
 }
 :root[data-theme='matrix'] .site-card:hover {
@@ -1362,8 +1358,7 @@ body {
 :root[data-theme='sakura'] .sidebar {
   backdrop-filter: blur(14px);
 }
-:root[data-theme='sakura'] .primary-button,
-:root[data-theme='sakura'] .filter-chips > button.selected {
+:root[data-theme='sakura'] .primary-button {
   background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
   border-color: rgba(236, 72, 153, 0.45);
   box-shadow: 0 4px 16px rgba(236, 72, 153, 0.28);
@@ -1374,16 +1369,14 @@ body {
 }
 
 /* 黑金奢曜：拉丝香槟金主按钮 + 曜石微金高光边框 */
-:root[data-theme='obsidian'] .primary-button,
-:root[data-theme='obsidian'] .filter-chips > button.selected {
+:root[data-theme='obsidian'] .primary-button {
   background: linear-gradient(135deg, #f3d57a 0%, #c89b2b 100%);
   border-color: rgba(243, 213, 122, 0.72);
   color: #141006;
   font-weight: 600;
   box-shadow: 0 4px 18px rgba(229, 190, 83, 0.26);
 }
-:root[data-theme='obsidian'] .primary-button:hover,
-:root[data-theme='obsidian'] .filter-chips > button.selected:hover {
+:root[data-theme='obsidian'] .primary-button:hover {
   filter: brightness(1.06);
   color: #141006;
 }

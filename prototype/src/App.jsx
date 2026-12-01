@@ -134,7 +134,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
     for (const site of filterSites(workspace.sites, { view: 'home' })) counts[site.category || '未分类'] = (counts[site.category || '未分类'] || 0) + 1;
     return counts;
   }, [workspace.sites]);
-  const chipGroups = useMemo(() => buildCategoryChips(workspace.sites, { categories: workspace.categories, view }), [workspace.sites, workspace.categories, view]);
+  const chipGroups = useMemo(() => buildCategoryChips(workspace.sites, { categories: workspace.categories, view, collection }), [workspace.sites, workspace.categories, view, collection]);
   const homeSites = useMemo(() => filterSites(workspace.sites, { view: 'home' }), [workspace.sites]);
   const navCounts = useMemo(() => ({
     home: homeSites.length,
@@ -148,7 +148,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
   const selected = workspace.sites.find(site => site.id === detailId);
   const screenshotSite = workspace.sites.find(site => site.id === screenshotId);
   const meta = viewMeta[view];
-  const title = workspace.collections.find(group => group.id === collection)?.name || category || (view === 'home' ? '我的工作台' : meta[0]);
+  const title = workspace.collections.find(group => group.id === collection)?.name || category || (view === 'home' ? '我的工作台' : meta[2]);
   const subtitle = view === 'inbox' ? meta[1] : category ? `「${category}」中有 ${visible.length} 个网站` : view === 'home'
     ? `共 ${homeSites.length} 个网站${latestUpdated ? ` · 最近更新 ${formatDay(latestUpdated)}` : ''}`
     : `${meta[1]} · ${visible.length} 个网站`;
@@ -165,7 +165,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
       navCounts={navCounts}
       user={user}
       demo={demo}
-      collapsed={sidebar.collapsed}
+      collapsed={sidebar.mode === 'rail'}
       drawerOpen={drawerOpen}
       onNavigate={navigate}
       onToggleCollapse={desktopSidebar ? toggleSidebar : undefined}
@@ -187,7 +187,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
                 onChange={event => { setQuery(event.target.value); if (event.target.value && chip !== '全部') setChip('全部'); }}
                 onKeyDown={event => { if (event.key === 'Escape' && query && !modalManager.hasOpen()) { event.stopPropagation(); setQuery(''); } }}
                 aria-label="搜索网站"
-                placeholder="搜索网站名称、网址或用途..."
+                placeholder="搜索名称、网址或用途"
               />
               {query ? (
                 <button type="button" className="icon-button" aria-label="清空搜索" onClick={() => setQuery('')}><X size={15} /></button>
@@ -203,7 +203,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
         </div>
         <div className="topbar-actions">
           <WorkspaceActions demo={demo} admin={!demo && user.isAdmin} active={typeof settings === 'string' ? settings : ''} unreadNotifications={workspace.counts?.unreadNotifications || 0} extensionPresence={extensionPresence} theme={theme} onThemeChange={setTheme} onSelect={setSettings} />
-          <button type="button" className="primary-button" onClick={() => setEditor({})}><Plus size={17} weight="bold" />收藏网站</button>
+          <button type="button" className="primary-button topbar-add-button" aria-label="收藏网站" onClick={() => setEditor({})}><Plus size={17} weight="bold" /><span className="topbar-add-label">收藏网站</span></button>
         </div>
       </header>
       <main className="workspace">
@@ -284,7 +284,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
 
               {workspace.loading && !workspace.sites.length ? <div className="workspace-loading" role="status"><p>正在载入你的网站资料…</p><div className="skeleton-grid">{Array.from({ length: 6 }, (_, index) => <div className="skeleton-card" key={index} />)}</div></div>
                 : workspace.error && !workspace.sites.length ? <div className="workspace-load-error" role="alert"><span>{workspace.error}</span><button type="button" className="secondary-button" onClick={() => workspace.refresh().catch(() => {})}>重试</button></div>
-                  : <WorkspaceContent sites={workspace.sites} visible={visible} recent={workspace.recent} collections={workspace.collections} view={view} query={query} chip={chip} category={category} collection={collection} mode={layout.mode} cardTarget={cardPreferences.target} onSelectCollection={setCollection} onDetails={showDetails} onOpen={open} onEdit={edit} onPatch={workspace.patch} onRemove={setPendingDelete} onClear={() => { setQuery(''); setChip('全部'); setCategory(''); setCollection(''); }} onAdd={() => setEditor({})} onGuide={guide} onRemovePreview={setPendingPreview} onViewScreenshot={site => setScreenshotId(site.id)} onRefreshIcon={workspace.refreshIcon} onShareMail={openShareMail} />}
+                  : <WorkspaceContent sites={workspace.sites} visible={visible} recent={workspace.recent} collections={workspace.collections} view={view} query={query} chip={chip} category={category} collection={collection} mode={layout.mode} sort={layout.sort} cardTarget={cardPreferences.target} onSelectCollection={setCollection} onGoHome={() => navigate('home')} onDetails={showDetails} onOpen={open} onEdit={edit} onPatch={workspace.patch} onRemove={setPendingDelete} onClear={() => { setQuery(''); setChip('全部'); setCategory(''); setCollection(''); }} onAdd={() => setEditor({})} onGuide={guide} onRemovePreview={setPendingPreview} onViewScreenshot={site => setScreenshotId(site.id)} onRefreshIcon={workspace.refreshIcon} onShareMail={openShareMail} />}
             </>
           )}
           <footer className="workspace-footer">

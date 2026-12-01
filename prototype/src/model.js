@@ -32,8 +32,8 @@ export function sortSites(sites, sort = 'pinned') {
 }
 
 /** 主工具栏分类与侧栏同源：全部 + 当前视图中有真实收藏的分类，超出部分进入“更多分类”。 */
-export function buildCategoryChips(sites, { categories = [], view = 'home', max = 5 } = {}) {
-  const scoped = filterSites(sites, { view });
+export function buildCategoryChips(sites, { categories = [], view = 'home', collection = '', max = 5 } = {}) {
+  const scoped = filterSites(sites, { view, collection });
   const counts = new Map();
   for (const site of scoped) counts.set(site.category || '未分类', (counts.get(site.category || '未分类') || 0) + 1);
   const named = categories.map(name => ({ label: name, count: counts.get(name) || 0 }));

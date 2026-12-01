@@ -93,6 +93,20 @@ test('工具栏分类与侧栏同源，使用真实分类且最多显示五个�
   assert.equal(chips[1].count, 2);
 });
 
+test('工作集详情的分类筛选计数只统计该工作集成员', () => {
+  const sites = [
+    { id: 'a', name: 'A', category: '开发工具', collections: ['publish'], tags: [], endpoints: [] },
+    { id: 'b', name: 'B', category: '图片与视频', collections: ['publish'], tags: [], endpoints: [] },
+    { id: 'c', name: 'C', category: '办公协作', collections: ['other'], tags: [], endpoints: [] },
+  ];
+  const { chips } = buildCategoryChips(sites, { categories: ['开发工具', '图片与视频', '办公协作'], view: 'collections', collection: 'publish' });
+  assert.deepEqual(chips, [
+    { label: '全部', count: 2 },
+    { label: '开发工具', count: 1 },
+    { label: '图片与视频', count: 1 },
+  ]);
+});
+
 test('分类筛选使用真实分类名而不是写死的用途映射', () => {
   assert.deepEqual(filterSites(fixtures, { chip: '开发工具' }).map(site => site.id), ['server']);
   assert.equal(filterSites(fixtures, { chip: '效率工具' }).length, 0);

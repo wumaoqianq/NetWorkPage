@@ -60,16 +60,19 @@ export function SiteCard({ site, mode, lazy = true, onDetails, onOpen, onEdit, o
     setMenuOpen(false); setIconPending(true);
     try { await onRefreshIcon(site); } finally { setIconPending(false); }
   }
-  const summary = site.notes ? site.notes : site.description || '点击查看详情或补充站点用途说明';
+  const summary = site.notes || site.purpose || site.description || '';
   const scopeLabel = entry?.scope || '公网';
-  return <article ref={card} data-tier={tier} className={`site-card ${mode === 'list' ? 'list-card' : ''} ${site.pinned ? 'is-pinned' : ''}`} data-site-id={site.id} data-created-at={site.createdAt || ''}><div className="card-shell">
+  // 公网是默认情况，只在本机 / 局域网等例外时标注，避免每张卡重复同一徽章。
+  const showScope = scopeTone(scopeLabel) !== 'public';
+  const entryCount = site.endpoints?.length || 0;
+  return <article ref={card} data-tier={tier} className={`site-card ${mode === 'list' ? 'list-card' : ''} ${site.pinned ? 'is-pinned' : ''} ${menuOpen ? 'is-menu-open' : ''}`} data-site-id={site.id} data-created-at={site.createdAt || ''}><div className="card-shell">
     <div className="card-main">
       <div className="card-top-row">
         <button type="button" className="card-logo" onClick={() => onDetails(site)} aria-label={`查看${site.name}详情`}><SiteIcon site={site} lazy={lazy} /></button>
         <div className="card-identity">
           <div className="card-heading">
             <button type="button" className="site-title" title={site.name} onClick={() => onDetails(site)}>{site.name}</button>
-            <span className={`scope-pill scope-${scopeTone(scopeLabel)}`}>{scopeLabel}</span>
+            {showScope && <span className={`scope-pill scope-${scopeTone(scopeLabel)}`}>{scopeLabel}</span>}
             {iconJob.fetching && <span className="icon-job-flag" role="status">图标获取中</span>}
           </div>
           <div className="site-address">
@@ -108,17 +111,15 @@ export function SiteCard({ site, mode, lazy = true, onDetails, onOpen, onEdit, o
         </div>
       </div>
       {copyError && <p className="card-copy-error" role="alert">{copyError}</p>}
-      <button type="button" className="site-description" onClick={() => onDetails(site)}>{site.notes && <em className="deck-summary-mark">备注</em>}{summary}</button>
-      {site.endpoints.length > 1 && (
-        <div className="card-tags">
-          <button type="button" className="entry-shortcut" onClick={() => onDetails(site)}>{site.endpoints.length} 个入口<CaretRight size={11} /></button>
-        </div>
-      )}
+      {summary
+        ? <button type="button" className="site-description" onClick={() => onDetails(site)}>{summary}</button>
+        : <button type="button" className="site-description is-placeholder" onClick={() => (site.deleted ? onDetails(site) : onEdit(site))}>补一句用途，下次更容易找回</button>}
     </div>
     <footer className="card-footer">
       <div className="card-footer-meta">
         <span className="category-chip">{site.category || '未分类'}</span>
-        {visitCount > 0 ? <span className="visit-count-chip" title={`累计访问 ${visitCount} 次`}>{visitCount} 次访问</span> : extraTags.length > 0 && <span className="visit-count-chip">#{extraTags[0]}</span>}
+        {entryCount > 1 && <button type="button" className="entry-shortcut" onClick={() => onDetails(site)} title={`查看全部 ${entryCount} 个访问入口`}>{entryCount} 个入口<CaretRight size={10} weight="bold" /></button>}
+        {visitCount > 0 ? <span className="visit-count-chip" title={`累计访问 ${visitCount} 次`}>{visitCount} 次访问</span> : entryCount <= 1 && extraTags.length > 0 && <span className="visit-count-chip">#{extraTags[0]}</span>}
       </div>
       <div className="card-footer-actions">
         <button type="button" className={`screenshot-button ${!hasScreenshot ? 'missing-screenshot' : ''}`} onClick={() => onViewScreenshot(site)} title={hasScreenshot ? '查看当前页面截图' : '还没有截图'} aria-label={screenshotEntryLabel(site)}>

@@ -23,7 +23,12 @@ export function ScreenshotViewer({ site, onClose, onRefreshMetadata, onGuide, in
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
-    if (!preview.present) { dispatch({ type: 'empty', requestId: ++requestRef.current }); return; }
+    if (!preview.present) {
+      const requestId = ++requestRef.current;
+      dispatch({ type: 'start', requestId });
+      dispatch({ type: 'empty', requestId });
+      return;
+    }
     const requestId = ++requestRef.current;
     const controller = new AbortController(); abortRef.current = controller;
     dispatch({ type: 'start', requestId }); setFit(true); setNaturalWidth(0);

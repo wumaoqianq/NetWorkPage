@@ -75,7 +75,8 @@ export function Sidebar({
         </div>
 
         <nav className="main-navigation" aria-label="主要导航">
-          {navigation.map(([key, label, Icon]) => item(key, label, Icon, { count: key === 'inbox' ? inboxCount : navCounts[key] }))}
+          {/* 「我的工作台」与「全部网站」计数相同，只在全部网站上显示，避免重复数字 */}
+          {navigation.map(([key, label, Icon]) => item(key, label, Icon, { count: key === 'inbox' ? inboxCount : key === 'home' ? 0 : navCounts[key] }))}
         </nav>
 
         <div className="nav-divider" />
