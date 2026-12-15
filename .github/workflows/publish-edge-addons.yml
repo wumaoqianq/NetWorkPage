@@ -12,6 +12,8 @@ on:
 jobs:
   publish-edge:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check Edge Publish API secrets
         id: check
@@ -32,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
-          gh release download "$TARGET_TAG" --pattern "website-workspace-extension-*.zip" --dir ./dist
+          gh release download "$TARGET_TAG" --repo "${{ github.repository }}" --pattern "website-workspace-extension-*.zip" --dir ./dist
           ZIP_PATH="$(ls ./dist/website-workspace-extension-*.zip | head -n 1)"
           echo "ZIP_PATH=$ZIP_PATH" >> "$GITHUB_ENV"
           echo "Found extension package: $ZIP_PATH"
@@ -48,16 +50,25 @@ jobs:
           set -euo pipefail
           API="https://api.addons.microsoftedge.microsoft.com/v1/products/${EDGE_PRODUCT_ID}"
           echo "Uploading $ZIP_PATH to Edge product ${EDGE_PRODUCT_ID}..."
-          OP_LOCATION="$(curl -fsSI -X POST "${API}/submissions/draft/package" \
+          HTTP_CODE="$(curl -sS -D headers.txt -o upload-body.txt -w "%{http_code}" -X POST "${API}/submissions/draft/package" \
             -H "Authorization: ApiKey ${EDGE_API_KEY}" \
             -H "X-ClientID: ${EDGE_CLIENT_ID}" \
             -H "Content-Type: application/zip" \
-            --data-binary "@${ZIP_PATH}" \
-            | awk -F': ' 'tolower($1)=="location"{print $2}' | tr -d '\r\n')"
+            --data-binary "@${ZIP_PATH}")"
+          echo "Upload HTTP status: ${HTTP_CODE}"
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            cat upload-body.txt
+            exit 1
+          fi
+          OP_LOCATION="$(awk -F': ' 'tolower($1)=="location"{print $2}' headers.txt | tr -d '\r\n')"
           echo "Upload operation: ${OP_LOCATION}"
+          OP_URL="${OP_LOCATION}"
+          if [[ "$OP_URL" != http* ]]; then
+            OP_URL="${API}/submissions/draft/package/operations/${OP_LOCATION}"
+          fi
 
           for i in $(seq 1 30); do
-            STATUS_JSON="$(curl -fsS "${API}/submissions/draft/package/operations/${OP_LOCATION}" \
+            STATUS_JSON="$(curl -fsS "${OP_URL}" \
               -H "Authorization: ApiKey ${EDGE_API_KEY}" \
               -H "X-ClientID: ${EDGE_CLIENT_ID}")"
             STATE="$(echo "$STATUS_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")"
@@ -72,9 +83,14 @@ jobs:
             sleep 5
           done
 
-          curl -fsS -X POST "${API}/submissions" \
+          SUB_CODE="$(curl -sS -o submit-body.txt -w "%{http_code}" -X POST "${API}/submissions" \
             -H "Authorization: ApiKey ${EDGE_API_KEY}" \
             -H "X-ClientID: ${EDGE_CLIENT_ID}" \
             -H "Content-Type: application/json" \
-            -d "{\"notes\":\"Automated release sync from GitHub ${TARGET_TAG}. Companion extension for self-hosted bookmark workspace (https://wumaoqian.top).\"}"
+            -d "{\"notes\":\"Automated release sync from GitHub ${TARGET_TAG}. Companion extension for self-hosted bookmark workspace (https://wumaoqian.top).\"}")"
+          echo "Submit HTTP status: ${SUB_CODE}"
+          cat submit-body.txt
+          if [ "$SUB_CODE" -lt 200 ] || [ "$SUB_CODE" -ge 300 ]; then
+            exit 1
+          fi
           echo "Submitted ${TARGET_TAG} to Microsoft Edge Add-ons!"
