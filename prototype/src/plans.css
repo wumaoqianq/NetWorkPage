@@ -3,7 +3,7 @@
    全量采用语义化主题变量，天然适配全部 9 套浅色 / 深色 / 炫酷主题。
    ========================================================================== */
 
-/* 侧栏与顶栏过期警示徽章 */
+/* 侧栏过期警示徽章 */
 .sidebar .count-badge.is-danger {
   background: var(--danger);
   color: #ffffff;
@@ -11,49 +11,149 @@
   box-shadow: 0 2px 8px color-mix(in srgb, var(--danger) 36%, transparent);
 }
 
-.topbar-tool-button.has-overdue-plan {
+/* 右侧抽屉拉环（收起时贴右边缘，展开时紧贴抽屉左边缘） */
+.plan-drawer-handle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  border: 1px solid var(--line-strong);
+  border-right: 0;
+  border-radius: 14px 0 0 14px;
+  box-shadow: var(--shadow-md);
+  transition: width 0.2s var(--ease-spring), transform 0.2s var(--ease-spring), padding 0.2s var(--ease-spring),
+    background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  user-select: none;
+}
+
+.plan-drawer-handle.is-closed {
+  position: fixed;
+  right: 0;
+  top: 46%;
+  transform: translateY(-50%);
+  z-index: 42;
+  width: 38px;
+  padding: 13px 6px 12px 7px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(10px);
+}
+.plan-drawer-handle.is-closed:hover {
+  width: 44px;
+  padding-right: 10px;
+  color: var(--accent-solid, var(--green));
+  border-color: var(--accent-solid, var(--green));
+  box-shadow: var(--shadow-lg);
+}
+.plan-drawer-handle.is-closed.has-overdue {
+  border-color: var(--danger-line);
+  background: color-mix(in srgb, var(--danger-soft) 58%, var(--surface));
   color: var(--danger);
 }
-.topbar-badge.is-danger {
-  background: var(--danger);
-  color: #ffffff;
+.plan-drawer-handle.is-closed.has-overdue:hover {
+  border-color: var(--danger);
 }
-.topbar-badge.is-soft {
+
+.plan-drawer-handle.is-attached {
+  position: absolute;
+  right: 100%;
+  top: 46%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 22px;
+  height: 68px;
+  padding: 6px 2px 6px 3px;
+  gap: 4px;
+  border-radius: 11px 0 0 11px;
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: -4px 4px 16px rgba(15, 23, 42, 0.08);
+  color: var(--muted);
+}
+.plan-drawer-handle.is-attached:hover {
+  width: 26px;
+  color: var(--accent-solid, var(--green));
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+.plan-drawer-handle.is-attached.has-overdue {
+  border-color: var(--danger-line);
+}
+
+.plan-handle-grip {
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  opacity: 0.85;
+  transition: background 0.16s ease, height 0.16s ease;
+}
+.plan-drawer-handle:hover .plan-handle-grip {
+  background: var(--accent-solid, var(--green));
+  height: 20px;
+}
+.plan-drawer-handle.has-overdue .plan-handle-grip {
+  background: color-mix(in srgb, var(--danger) 55%, var(--line-strong));
+}
+.plan-handle-chevron {
+  opacity: 0.78;
+  transition: transform 0.18s var(--ease-spring);
+}
+.plan-drawer-handle.is-closed:hover .plan-handle-chevron {
+  transform: translateX(-2px);
+}
+.plan-drawer-handle.is-attached:hover .plan-handle-chevron {
+  transform: translateX(2px);
+}
+.plan-handle-icon {
+  color: var(--accent-solid, var(--green));
+}
+.plan-drawer-handle.has-overdue .plan-handle-icon {
+  color: var(--danger);
+}
+.plan-handle-label {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1;
+}
+.plan-handle-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
   background: var(--green-soft);
   color: var(--green-dark, var(--green));
   border: 1px solid var(--green-line);
 }
-
-.topbar-overdue-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background: var(--danger-soft);
-  border: 1px solid var(--danger-line);
-  color: var(--danger);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: transform 0.16s var(--ease-spring), filter 0.16s ease;
-}
-.topbar-overdue-pill:hover {
-  transform: translateY(-1px);
-  filter: brightness(0.97);
-}
-.overdue-pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+.plan-handle-badge.is-danger {
   background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 24%, transparent);
   animation: planPulse 2s ease-in-out infinite;
 }
 @keyframes planPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.65; transform: scale(1.18); }
+  50% { opacity: 0.85; transform: scale(1.08); }
+}
+
+.plan-dock-pill.is-clickable {
+  cursor: pointer;
+  transition: filter 0.14s ease, transform 0.14s ease;
+}
+.plan-dock-pill.is-clickable:hover {
+  filter: brightness(0.94);
+  transform: translateY(-1px);
 }
 
 /* 主工作区 + 右侧常驻计划边栏协同舞台 */
@@ -100,7 +200,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(92vw, 376px);
+  width: min(88vw, 376px);
   z-index: 60;
   box-shadow: var(--shadow-lg);
 }
@@ -1640,7 +1740,8 @@
     width: 100%;
     justify-content: flex-end;
   }
-  .topbar-overdue-pill span:last-child {
-    display: none;
+  .plan-drawer-handle.is-closed {
+    width: 34px;
+    padding: 11px 5px 10px 6px;
   }
 }

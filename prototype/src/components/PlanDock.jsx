@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, CalendarCheck, CalendarPlus, CaretDown, CaretRight, Check,
+  ArrowRight, ArrowUpRight, CalendarCheck, CalendarPlus, CaretDown, CaretLeft, CaretRight, Check,
   ClockCountdown, PencilSimple, Plus, PushPin, Repeat, SidebarSimple, Sparkle, WarningCircle, X,
 } from '@phosphor-icons/react';
 import { SiteIcon } from './SiteIcon.jsx';
@@ -14,6 +14,7 @@ import {
 } from '../plans-model.js';
 
 export function PlanDock({
+  visible = true,
   open = false,
   overlay = false,
   plans = [],
@@ -21,7 +22,9 @@ export function PlanDock({
   sites = [],
   now,
   busyIds = new Set(),
+  onToggleOpen,
   onClose,
+  onOpenOverdueModal,
   onOpenFull,
   onCreate,
   onToggle,
@@ -214,7 +217,32 @@ export function PlanDock({
     );
   }
 
-  if (!open) return null;
+  if (!visible) return null;
+
+  if (!open) {
+    const hasOverdue = summary.overdue > 0;
+    const badgeCount = hasOverdue ? summary.overdue : summary.active;
+    return (
+      <button
+        type="button"
+        className={`plan-drawer-handle is-closed ${hasOverdue ? 'has-overdue' : ''}`}
+        title={hasOverdue ? `展开随行计划（有 ${summary.overdue} 项已过期，Alt+P）` : `展开随行计划（${summary.active} 项待办，Alt+P）`}
+        aria-label="展开随行计划抽屉"
+        aria-expanded={false}
+        onClick={onToggleOpen}
+      >
+        <span className="plan-handle-grip" aria-hidden="true" />
+        <CaretLeft size={12} weight="bold" className="plan-handle-chevron" />
+        <CalendarCheck size={16} weight={hasOverdue ? 'fill' : 'duotone'} className="plan-handle-icon" />
+        <span className="plan-handle-label">计划</span>
+        {badgeCount > 0 && (
+          <span className={`plan-handle-badge ${hasOverdue ? 'is-danger' : ''}`}>
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </span>
+        )}
+      </button>
+    );
+  }
 
   const listToRender =
     tab === 'focus'
@@ -227,12 +255,30 @@ export function PlanDock({
     <>
       {overlay && <button type="button" className="plan-dock-backdrop" aria-label="收起计划边栏" onClick={onClose} />}
       <aside className={`plan-dock ${overlay ? 'is-overlay' : 'is-pinned'}`} aria-label="随行计划边栏">
+        <button
+          type="button"
+          className={`plan-drawer-handle is-attached ${summary.overdue > 0 ? 'has-overdue' : ''}`}
+          title="收起随行计划（Alt+P）"
+          aria-label="收起随行计划抽屉"
+          aria-expanded={true}
+          onClick={onClose}
+        >
+          <span className="plan-handle-grip" aria-hidden="true" />
+          <CaretRight size={13} weight="bold" className="plan-handle-chevron" />
+        </button>
         <header className="plan-dock-header">
           <div className="plan-dock-title-group">
             <CalendarCheck size={18} weight="duotone" className="plan-dock-icon" />
             <h2>随行计划</h2>
             {summary.overdue > 0 ? (
-              <span className="plan-dock-pill is-danger">{summary.overdue} 逾期</span>
+              <button
+                type="button"
+                className="plan-dock-pill is-danger is-clickable"
+                title="打开过期计划汇总处理"
+                onClick={() => onOpenOverdueModal?.()}
+              >
+                {summary.overdue} 逾期
+              </button>
             ) : summary.today > 0 ? (
               <span className="plan-dock-pill is-warm">{summary.today} 今日</span>
             ) : (

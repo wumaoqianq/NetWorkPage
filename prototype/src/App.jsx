@@ -226,11 +226,6 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
             admin={!demo && user.isAdmin}
             active={typeof settings === 'string' ? settings : ''}
             unreadNotifications={workspace.counts?.unreadNotifications || 0}
-            planDockOpen={showPlanDock}
-            planOverdueCount={plans.summary.overdue}
-            planActiveCount={plans.summary.active}
-            onTogglePlanDock={view === 'plans' ? undefined : plans.toggleDock}
-            onOpenOverdueModal={plans.openOverdueModal}
             extensionPresence={extensionPresence}
             theme={theme}
             onThemeChange={setTheme}
@@ -356,6 +351,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
         </div>
       </main>
       <PlanDock
+        visible={view !== 'plans'}
         open={showPlanDock}
         overlay={planDockOverlay}
         plans={plans.plans}
@@ -363,7 +359,9 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
         sites={workspace.sites}
         now={plans.now}
         busyIds={plans.busyIds}
+        onToggleOpen={plans.toggleDock}
         onClose={() => plans.setDockOpen(false)}
+        onOpenOverdueModal={plans.openOverdueModal}
         onOpenFull={() => navigate('plans')}
         onCreate={plans.createPlan}
         onToggle={plans.togglePlan}
