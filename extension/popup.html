@@ -1,61 +1,164 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>收藏到网站工作台</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="popup.css"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>收藏到网站工作台</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
 <body class="popup">
-  <header><img src="icons/icon-32.png" width="28" height="28" alt=""><div><h1>收藏到工作台</h1><p id="connection-label">正在读取连接…</p></div><span id="connected-dot" class="status-dot"></span><button id="settings" class="quiet" aria-label="连接设置">设置</button></header>
-  <main>
-    <p id="target-issue" class="notice error" role="alert" hidden></p>
-    <section class="popup-cap">
-      <div class="summary"><img id="page-icon" alt="" hidden><span id="page-letter" class="letter">网</span><div><strong id="page-title">正在读取当前页面…</strong><small id="page-address"></small></div></div>
-      <p id="page-desc" class="desc" hidden></p>
-    </section>
-    <section id="shot" class="shot" data-shot="capturing">
-      <img id="shot-img" alt="当前页截图预览" hidden>
-      <div class="shot-state"><span class="dot"></span><span id="shot-label" role="status">正在截图…</span></div>
-      <p id="shot-note" class="shot-note" hidden></p>
-      <div class="shot-actions"><button id="shot-retry" type="button" class="quiet" hidden>重新截图</button><button id="shot-drop" type="button" class="quiet" hidden>这次不带截图</button></div>
-    </section>
+  <header class="popup-header">
+    <div class="popup-brand">
+      <img src="icons/icon-32.png" width="24" height="24" alt="">
+      <h1>收藏到工作台</h1>
+    </div>
+    <div class="popup-header-right">
+      <span class="conn-pill" title="当前连接状态">
+        <span id="connected-dot" class="status-dot"></span>
+        <span id="connection-label">连接中…</span>
+      </span>
+      <button id="settings" type="button" class="icon-btn" title="连接设置" aria-label="连接设置">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="popup-main">
     <form id="capture-form" class="cap-form">
-      <div class="org-block">
-        <div class="org-head"><label for="category">网站分类</label><span class="org-tag">单选 · 归属类型</span></div>
-        <select id="category"><option value="">未分类</option></select>
-      </div>
-      <div class="org-block">
-        <div class="org-head"><span class="org-label" id="collections-label">加入工作集</span><span class="org-tag">可多选 · 跨分类组合</span></div>
-        <div id="capture-collections" class="collection-picker" role="group" aria-labelledby="collections-label"></div>
-      </div>
-      <p id="options-hint" class="hint">正在读取当前账号分类与工作集…</p>
-      <div class="quick-flags">
-        <label class="check"><input type="checkbox" id="selfhosted"> 收入「我的部署」（自建服务）</label>
-        <label class="check"><input type="checkbox" id="pinned"> 置顶优先</label>
-      </div>
-      <label for="notes">我的备注 <span id="notes-count" class="character-count">0/2000</span></label>
-      <textarea id="notes" rows="2" maxlength="2000" placeholder="给自己的备注，仅当前账号可见"></textarea>
-      <details class="capture-more"><summary>完整站点配置（入口 / 简介 / 别名 / 账号说明）</summary>
-        <label for="capture-title">网站名称</label><input id="capture-title" maxlength="100" required>
-        <div class="two-col">
-          <div><label for="capture-endpoint-label">入口名称</label><input id="capture-endpoint-label" maxlength="100" value="默认入口" placeholder="默认入口"></div>
-          <div><label for="capture-scope">访问条件</label><select id="capture-scope"><option>公网</option><option>局域网</option><option>本机</option><option>需 VPN</option></select></div>
+      <div class="popup-dock">
+        <section class="popup-cap">
+          <div class="summary">
+            <div class="site-icon-well">
+              <img id="page-icon" alt="" hidden>
+              <span id="page-letter" class="letter">网</span>
+            </div>
+            <div class="summary-copy">
+              <strong id="page-title">正在读取当前页面…</strong>
+              <small id="page-address"></small>
+            </div>
+          </div>
+          <p id="page-desc" class="desc" hidden></p>
+        </section>
+
+        <div class="dock-actions">
+          <button id="save" class="primary save-cta" type="submit" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/></svg>
+            <span id="save-label">收藏到网站库</span>
+          </button>
         </div>
-        <label for="capture-homepage">首页地址（选填）</label><input id="capture-homepage" type="url" maxlength="2048" placeholder="https://example.com/">
-        <label for="capture-description">网站简介</label><textarea id="capture-description" rows="2" maxlength="500"></textarea>
-        <label for="capture-purpose">我的用途</label><textarea id="capture-purpose" rows="2" maxlength="1000" placeholder="以后会因为什么用途找回它？"></textarea>
-        <label for="capture-tags">标签</label><input id="capture-tags" maxlength="250" placeholder="用逗号分隔">
-        <label for="capture-aliases">别名与搜索关键词</label><input id="capture-aliases" maxlength="500" placeholder="用逗号分隔，便于搜索找回">
-        <div class="accounts-block">
-          <div class="org-head"><span class="org-label">账号说明（不存密码）</span><button id="add-account" type="button" class="quiet">+ 添加账号</button></div>
-          <div id="capture-accounts"></div>
+
+        <p id="target-issue" class="notice error" role="alert" hidden></p>
+        <section id="cap-result" class="cap-result" role="status" hidden>
+          <div id="cap-result-title" class="title"></div>
+          <div id="cap-result-detail" class="detail"></div>
+          <button id="check-save" type="button" class="quiet" hidden>重新核对保存状态</button>
+        </section>
+        <p id="message" role="status"></p>
+      </div>
+
+      <div class="popup-scroll">
+        <section class="studio-card org-card">
+          <div class="org-block">
+            <div class="org-head">
+              <label for="category">网站分类</label>
+              <span class="org-tag">单选</span>
+            </div>
+            <select id="category"><option value="">未分类</option></select>
+          </div>
+          <div class="org-block">
+            <div class="org-head">
+              <span class="org-label" id="collections-label">加入工作集</span>
+              <span class="org-tag">多选</span>
+            </div>
+            <div id="capture-collections" class="collection-picker" role="group" aria-labelledby="collections-label"></div>
+          </div>
+          <p id="options-hint" class="hint org-hint">正在读取当前账号分类与工作集…</p>
+        </section>
+
+        <div class="fold-stack">
+          <details id="shot" class="fold-card shot" data-shot="capturing">
+            <summary class="fold-summary">
+              <span class="fold-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg>
+                <span>页面截图</span>
+              </span>
+              <span class="fold-right">
+                <span class="shot-state"><span class="dot"></span><span id="shot-label" role="status">正在截图…</span></span>
+                <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </summary>
+            <div class="fold-body">
+              <img id="shot-img" alt="当前页截图预览" hidden>
+              <p id="shot-note" class="shot-note" hidden></p>
+              <div class="shot-actions">
+                <button id="shot-retry" type="button" class="quiet" hidden>重新截图</button>
+                <button id="shot-drop" type="button" class="quiet danger-text" hidden>这次不带截图</button>
+              </div>
+            </div>
+          </details>
+
+          <details id="extra-fold" class="fold-card">
+            <summary class="fold-summary">
+              <span class="fold-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                <span>备注与标记</span>
+              </span>
+              <span class="fold-right">
+                <span id="extra-summary" class="fold-meta">默认未填</span>
+                <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </summary>
+            <div class="fold-body">
+              <div class="quick-flags">
+                <label class="flag-chip"><input type="checkbox" id="selfhosted"><span>收入「我的部署」</span></label>
+                <label class="flag-chip"><input type="checkbox" id="pinned"><span>置顶优先</span></label>
+              </div>
+              <div class="field-block">
+                <label for="notes">我的备注 <span id="notes-count" class="character-count">0/2000</span></label>
+                <textarea id="notes" rows="2" maxlength="2000" placeholder="给自己的备注，仅当前账号可见"></textarea>
+              </div>
+            </div>
+          </details>
+
+          <details class="capture-more">
+            <summary class="fold-summary">
+              <span class="fold-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <span>完整站点配置</span>
+              </span>
+              <span class="fold-right">
+                <span class="fold-meta">默认自动读取</span>
+                <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </summary>
+            <div class="fold-body">
+              <label for="capture-title">网站名称</label>
+              <input id="capture-title" maxlength="100" required>
+              <div class="two-col">
+                <div><label for="capture-endpoint-label">入口名称</label><input id="capture-endpoint-label" maxlength="100" value="默认入口" placeholder="默认入口"></div>
+                <div><label for="capture-scope">访问条件</label><select id="capture-scope"><option>公网</option><option>局域网</option><option>本机</option><option>需 VPN</option></select></div>
+              </div>
+              <label for="capture-homepage">首页地址（选填）</label>
+              <input id="capture-homepage" type="url" maxlength="2048" placeholder="https://example.com/">
+              <label for="capture-description">网站简介</label>
+              <textarea id="capture-description" rows="2" maxlength="500"></textarea>
+              <label for="capture-purpose">我的用途</label>
+              <textarea id="capture-purpose" rows="2" maxlength="1000" placeholder="以后会因为什么用途找回它？"></textarea>
+              <label for="capture-tags">标签</label>
+              <input id="capture-tags" maxlength="250" placeholder="用逗号分隔">
+              <label for="capture-aliases">别名与搜索关键词</label>
+              <input id="capture-aliases" maxlength="500" placeholder="用逗号分隔，便于搜索找回">
+              <div class="accounts-block">
+                <div class="org-head"><span class="org-label">账号说明（不存密码）</span><button id="add-account" type="button" class="quiet">+ 添加账号</button></div>
+                <div id="capture-accounts"></div>
+              </div>
+              <label class="check"><input type="checkbox" id="no-auto-icon"> 不要自动补齐网站图标</label>
+            </div>
+          </details>
         </div>
-        <label class="check"><input type="checkbox" id="no-auto-icon"> 不要自动补齐网站图标</label>
-      </details>
-      <div class="actions"><button id="save" class="primary" type="submit" disabled>收藏到网站库</button></div>
+      </div>
     </form>
-    <section id="cap-result" class="cap-result" role="status" hidden>
-      <div id="cap-result-title" class="title"></div>
-      <div id="cap-result-detail" class="detail"></div>
-      <button id="check-save" type="button" class="quiet" hidden>重新核对保存状态</button>
-    </section>
-    <p id="message" role="status"></p>
   </main>
   <script type="module" src="popup.js"></script>
 </body>

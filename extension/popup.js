@@ -4,15 +4,12 @@ import { $, send, showMessage } from './ui.js';
 import { compressInPage } from './capture-compress.js';
 
 // 与 manifest.json 同步：识别「目录已更新但浏览器未重新加载」的混合态。
-const BUILD_VERSION = '1.14.0';
+const BUILD_VERSION = '1.15.0';
 const MAX_RAW = 8 * 1024 * 1024;
 let draftId = null, submitted = false, pollTimer = null, lastPhase = '';
 let ready = false;
 
-function setSave(disabled, text) {
-  $('#save').disabled = disabled;
-  if (text) $('#save').textContent = text;
-}
+function setSave(disabled, text) { $('#save').disabled = disabled; if (text) ($('#save-label') || $('#save')).textContent = text; }
 function renderTarget(draft, conn) {
   const target = draft?.target || {};
   $('#page-title').textContent = target.title || target.url || '（未命名页面）';
@@ -23,7 +20,9 @@ function renderTarget(draft, conn) {
   const desc = $('#page-desc');
   if (target.description) { desc.textContent = target.description; desc.hidden = false; }
   else { desc.hidden = true; desc.textContent = ''; }
-  $('#connection-label').textContent = conn ? `${conn.server} · ${conn.user?.email || ''}` : '未连接工作台';
+  const connText = conn ? `${conn.server.replace(/^https?:\/\//, '')}${conn.user?.email ? ` · ${conn.user.email}` : ''}` : '未连接工作台';
+  $('#connection-label').textContent = connText;
+  $('#connection-label').parentElement.title = conn ? `${conn.server} · ${conn.user?.email || ''}` : '未连接工作台';
   $('#connected-dot').classList.toggle('connected', !!conn && !conn.paused);
   if (target.unsupportedReason) {
     const messages = { 'no-active-tab': '无法确定目标标签页', incognito: '隐身窗口暂不支持收藏',
@@ -196,8 +195,13 @@ const readAccounts = () => [...$('#capture-accounts').querySelectorAll('.account
   label: r.querySelector('[data-f="label"]').value, username: r.querySelector('[data-f="username"]').value,
   method: r.querySelector('[data-f="method"]').value, notes: r.querySelector('[data-f="notes"]').value,
 })).filter(a => a.label.trim() || a.username.trim() || a.notes.trim());
+const syncExtra = () => {
+  const parts = [$('#selfhosted').checked && '我的部署', $('#pinned').checked && '置顶', $('#notes').value.trim() && `备注 ${$('#notes').value.trim().length} 字`].filter(Boolean);
+  const b = $('#extra-summary'); if (b) { b.textContent = parts.length ? parts.join(' · ') : '默认未填'; b.classList.toggle('active', parts.length > 0); }
+};
 $('#add-account').addEventListener('click', addAccountRow);
-$('#notes').addEventListener('input', () => { $('#notes-count').textContent = `${$('#notes').value.length}/2000`; });
+for (const sel of ['#selfhosted', '#pinned']) $(sel).addEventListener('change', syncExtra);
+$('#notes').addEventListener('input', () => { $('#notes-count').textContent = `${$('#notes').value.length}/2000`; syncExtra(); });
 $('#settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
 $('#capture-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -220,7 +224,7 @@ $('#capture-form').addEventListener('submit', async event => {
         collectionIds: [...$('#capture-collections').querySelectorAll('input:checked')].map(input => input.value),
         category: $('#category').value, autoIcon: !$('#no-auto-icon').checked } });
     renderStatus(result);
-    $('.capture-more').open = false;
+    for (const fold of document.querySelectorAll('details[open]')) fold.open = false;
     for (const control of $('#capture-form').elements) control.disabled = true;
     $('#shot-drop').hidden = true;
     startPolling();

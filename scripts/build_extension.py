@@ -71,6 +71,8 @@ def build_extension(root, run_checks=False):
         release['releaseNotes'] = '1.13.0：全面焕新赛博星轨「W」书签品牌图标（透明底全尺寸高精渲染），配合新版多浏览器一键安装/更新助手，支持 Edge、Chrome、ego lite 等浏览器共用同一固定目录或直接拖入旧目录原地覆盖更新。'
     elif version == '1.14.0':
         release['releaseNotes'] = '1.14.0：放宽最低内核版本要求至 Chromium 88，全面兼容 ego lite 等轻量/多内核 Chromium 浏览器；保留赛博星轨「W」新 Logo 与网页一键自动配对能力。'
+    elif version == '1.15.0':
+        release['releaseNotes'] = '1.15.0：全面对齐主站 Precision Studio 与 Obsidian Midnight 浅深双核视觉风格；弹窗「收藏到网站库」按钮置顶并固定在操作坞，不随页面下滑移动；截图预览、备注与标记、完整站点配置等默认项默认收缩并实时展示状态胶囊，同步优化扩展设置页、独立收藏页与书签导入页。'
     manifest_path = extension / 'release.json'
     pending_manifest = extension / '.release.json.pending'
     pending_manifest.write_text(json.dumps(release, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
