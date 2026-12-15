@@ -317,3 +317,28 @@ class MailFileAttachment(models.Model):
             models.Index(fields=['status', 'expires_at']),
             models.Index(fields=['uploader', 'mail', 'status']),
         ]
+
+
+class Plan(Owned):
+    """用户私有计划任务：严格按 owner 隔离，支持截止时间、子步骤、关联站点与周期重复。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    title = models.CharField(max_length=160)
+    description = models.TextField(max_length=4000, blank=True, default='')
+    status = models.CharField(max_length=16, default='todo')
+    priority = models.CharField(max_length=12, default='medium')
+    due_at = models.DateTimeField(null=True, blank=True)
+    recurrence = models.CharField(max_length=16, default='none')
+    tags = models.JSONField(default=list)
+    subtasks = models.JSONField(default=list)
+    site_ids = models.JSONField(default=list)
+    pinned = models.BooleanField(default=False)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['owner', 'status', 'due_at']),
+            models.Index(fields=['owner', '-updated_at']),
+        ]

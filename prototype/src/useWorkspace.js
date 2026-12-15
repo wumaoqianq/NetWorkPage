@@ -17,6 +17,7 @@ export function useWorkspace({ demo = false } = {}) {
   const [lastSynced, setLastSynced] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(0);
+  const [syncRevision, setSyncRevision] = useState('');
   const revision = useRef('');
   const refreshingRef = useRef(false);
   const refresh = useCallback(async ({ background = false } = {}) => {
@@ -26,6 +27,7 @@ export function useWorkspace({ demo = false } = {}) {
     try {
       const data = await loadWorkspace(api);
       revision.current = data.revision || '';
+      setSyncRevision(data.revision || '');
       setSites(data.sites); setRecent(data.recent || []); setCategories(data.categories || []); setCollections(data.collections || []);
       setCounts({
         unreadMail: Number(data.unreadMailCount || 0),
@@ -230,5 +232,5 @@ export function useWorkspace({ demo = false } = {}) {
     } catch (failure) { setToast(`${failure.message} 请刷新数量后重试。`); return false; }
     finally { setPending(current => current - 1); }
   }
-  return { sites, recent, categories, collections, counts, syncCounts, refreshCounts, toast, setToast, save, patch, remove, removePreview, refreshIcon, repairMissingIcons, refetchIcon, uploadLocalIcon, reset, visit, importSites, completeInbox, loading, refreshing, lastSynced, error, pending, refresh };
+  return { sites, recent, categories, collections, counts, syncCounts, refreshCounts, syncRevision, toast, setToast, save, patch, remove, removePreview, refreshIcon, repairMissingIcons, refetchIcon, uploadLocalIcon, reset, visit, importSites, completeInbox, loading, refreshing, lastSynced, error, pending, refresh };
 }

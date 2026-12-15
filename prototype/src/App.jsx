@@ -25,6 +25,11 @@ import { useCardPreferences } from './useCardPreferences.js';
 import { modalManager } from './dialogStack.js';
 import { useExtensionPresence } from './useExtensionPresence.js';
 import { ExtensionInstallNotice } from './components/ExtensionInstallNotice.jsx';
+import { usePlans } from './usePlans.js';
+import { PlanDock } from './components/PlanDock.jsx';
+import { PlanWorkspaceView } from './components/PlanWorkspaceView.jsx';
+import { PlanEditorDialog } from './components/PlanEditorDialog.jsx';
+import { OverduePlansModal } from './components/OverduePlansModal.jsx';
 
 const formatDay = value => {
   const date = new Date(value);
@@ -44,7 +49,9 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
   const layout = useLayoutPreferences({ user, demo, onError: workspace.setToast });
   const viewport = useViewport();
   const sidebar = resolveSidebarLayout({ viewportWidth: viewport.width, preference: layout.sidebar });
+  const plans = usePlans({ user, demo, viewportWidth: viewport.width, syncRevision: workspace.syncRevision, notify: workspace.setToast });
   const [view, setView] = useState('home');
+  const [planEditor, setPlanEditor] = useState(null);
   const [category, setCategory] = useState('');
   const [chip, setChip] = useState('全部');
   const [query, setQuery] = useState('');
@@ -92,11 +99,14 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         if (!modalManager.hasOpen()) search.current?.focus();
+      } else if (event.altKey && event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        if (!modalManager.hasOpen()) plans.toggleDock();
       }
     };
     window.addEventListener('keydown', hotkey);
     return () => window.removeEventListener('keydown', hotkey);
-  }, []);
+  }, [plans.toggleDock]);
   useEffect(() => {
     if (category && !workspace.categories.includes(category)) setCategory('');
     if (chip !== '全部' && !workspace.categories.includes(chip)) setChip('全部');
@@ -156,6 +166,13 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
   const statusPending = workspace.loading || workspace.refreshing || workspace.pending > 0;
   const statusText = demo ? `共 ${homeSites.length} 个站点已纳管 · 交互演示模式` : workspace.loading ? '正在载入…' : workspace.error ? '连接异常，可重试' : workspace.refreshing ? '正在同步最新资料…' : statusPending ? '正在保存…' : `共 ${homeSites.length} 个站点已纳管 · 私有网站库已连接`;
   const inboxBadge = (workspace.counts?.unreadMail || 0) + (workspace.counts?.pendingFriends || 0);
+  const allPlanTags = useMemo(() => {
+    const set = new Set();
+    for (const p of plans.plans) for (const t of p.tags || []) set.add(t);
+    return [...set];
+  }, [plans.plans]);
+  const planDockOverlay = viewport.width < 1280;
+  const showPlanDock = view !== 'plans' && plans.dockOpen;
   return <div className={`app-shell ${sidebar.mode === 'rail' ? 'rail' : ''}`}>
     <Sidebar
       view={view}
@@ -170,6 +187,8 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
       onNavigate={navigate}
       onToggleCollapse={desktopSidebar ? toggleSidebar : undefined}
       inboxCount={inboxBadge}
+      planActiveCount={plans.summary.active}
+      planOverdueCount={plans.summary.overdue}
       onClose={() => setDrawerOpen(false)}
       onSettings={next => { setDrawerOpen(false); setSettings(next); }}
       onManage={() => setSettings('categories')}
@@ -178,7 +197,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
       <header className="topbar">
         <div className="topbar-left">
           <button type="button" className="icon-button mobile-menu" aria-label="展开导航" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}><List size={21} /></button>
-          {view !== 'inbox' ? (
+          {view !== 'inbox' && view !== 'plans' ? (
             <div className="search-field topbar-search">
               <MagnifyingGlass size={17} />
               <input
@@ -202,10 +221,29 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
           )}
         </div>
         <div className="topbar-actions">
-          <WorkspaceActions demo={demo} admin={!demo && user.isAdmin} active={typeof settings === 'string' ? settings : ''} unreadNotifications={workspace.counts?.unreadNotifications || 0} extensionPresence={extensionPresence} theme={theme} onThemeChange={setTheme} onSelect={setSettings} />
-          <button type="button" className="primary-button topbar-add-button" aria-label="收藏网站" onClick={() => setEditor({})}><Plus size={17} weight="bold" /><span className="topbar-add-label">收藏网站</span></button>
+          <WorkspaceActions
+            demo={demo}
+            admin={!demo && user.isAdmin}
+            active={typeof settings === 'string' ? settings : ''}
+            unreadNotifications={workspace.counts?.unreadNotifications || 0}
+            planDockOpen={showPlanDock}
+            planOverdueCount={plans.summary.overdue}
+            planActiveCount={plans.summary.active}
+            onTogglePlanDock={view === 'plans' ? undefined : plans.toggleDock}
+            onOpenOverdueModal={plans.openOverdueModal}
+            extensionPresence={extensionPresence}
+            theme={theme}
+            onThemeChange={setTheme}
+            onSelect={setSettings}
+          />
+          {view === 'plans' ? (
+            <button type="button" className="primary-button topbar-add-button" aria-label="新建计划" onClick={() => setPlanEditor({})}><Plus size={17} weight="bold" /><span className="topbar-add-label">新建计划</span></button>
+          ) : (
+            <button type="button" className="primary-button topbar-add-button" aria-label="收藏网站" onClick={() => setEditor({})}><Plus size={17} weight="bold" /><span className="topbar-add-label">收藏网站</span></button>
+          )}
         </div>
       </header>
+      <div className={`workspace-stage ${showPlanDock && !planDockOverlay ? 'has-plan-dock' : ''}`}>
       <main className="workspace">
         <div className="workspace-container">
           {view === 'inbox' ? (
@@ -213,6 +251,27 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
               <div className="hero-copy workspace-heading"><h1>{title}</h1><p>{subtitle}</p></div>
               <MailboxView workspace={workspace} user={user} demo={demo} initialMailId={initialMailId} onClearInitialMail={() => setInitialMailId(null)} onCompose={opts => setComposeState(opts || {})} />
             </>
+          ) : view === 'plans' ? (
+            <PlanWorkspaceView
+              plans={plans.plans}
+              summary={plans.summary}
+              sites={workspace.sites}
+              now={plans.now}
+              busyIds={plans.busyIds}
+              loading={plans.loading}
+              error={plans.error}
+              onRefresh={() => plans.refresh()}
+              onCreate={plans.createPlan}
+              onUpdate={plans.updatePlan}
+              onDelete={plans.deletePlan}
+              onToggle={plans.togglePlan}
+              onToggleSubtask={plans.toggleSubtask}
+              onSnooze={plans.snoozePlan}
+              onSnoozeAllOverdue={plans.snoozeAllOverdue}
+              onEdit={plan => setPlanEditor(plan)}
+              onNewDetailed={() => setPlanEditor({})}
+              onOpenSite={site => open(site)}
+            />
           ) : (
             <>
               <ExtensionInstallNotice visible={!demo && view === 'home'} presence={extensionPresence} release={extensionRelease} onGuide={guide} />
@@ -296,7 +355,54 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
           </footer>
         </div>
       </main>
+      <PlanDock
+        open={showPlanDock}
+        overlay={planDockOverlay}
+        plans={plans.plans}
+        summary={plans.summary}
+        sites={workspace.sites}
+        now={plans.now}
+        busyIds={plans.busyIds}
+        onClose={() => plans.setDockOpen(false)}
+        onOpenFull={() => navigate('plans')}
+        onCreate={plans.createPlan}
+        onToggle={plans.togglePlan}
+        onToggleSubtask={plans.toggleSubtask}
+        onSnooze={plans.snoozePlan}
+        onSnoozeAllOverdue={plans.snoozeAllOverdue}
+        onEdit={plan => setPlanEditor(plan)}
+        onOpenSite={site => open(site)}
+      />
+      </div>
     </div>
+    {planEditor && (
+      <PlanEditorDialog
+        plan={planEditor.id ? planEditor : null}
+        sites={workspace.sites}
+        allTags={allPlanTags}
+        onClose={() => setPlanEditor(null)}
+        onSave={payload => (planEditor.id ? plans.updatePlan(planEditor.id, payload, '计划已保存') : plans.createPlan(payload))}
+        onDelete={planEditor.id ? plans.deletePlan : undefined}
+      />
+    )}
+    {plans.overdueModalOpen && plans.overduePlans.length > 0 && (
+      <OverduePlansModal
+        plans={plans.overduePlans}
+        sites={workspace.sites}
+        user={user}
+        demo={demo}
+        now={plans.now}
+        busyIds={plans.busyIds}
+        onToggle={plans.togglePlan}
+        onSnooze={plans.snoozePlan}
+        onSnoozeAll={plans.snoozeAllOverdue}
+        onEdit={plan => setPlanEditor(plan)}
+        onOpenSite={site => open(site)}
+        onGoPlans={() => navigate('plans')}
+        onDismissToday={plans.dismissOverdueToday}
+        onClose={plans.closeOverdueModal}
+      />
+    )}
     {selected && <SiteDetail site={selected} demo={demo} onClose={closeDetail} onEdit={edit} onOpen={open} onPatch={workspace.patch} notify={workspace.setToast} onRefresh={workspace.refresh} onRefreshIcon={workspace.refreshIcon} onRefetchIcon={workspace.refetchIcon} onUploadIcon={workspace.uploadLocalIcon} />}
     {editor && <SiteForm site={editor.id ? editor : null} initialCategory={category || (chip === '全部' ? '' : chip)} initialCollection={collection}
       categories={workspace.categories} collections={workspace.collections} demo={demo} onClose={closeEditor} onSave={workspace.save}

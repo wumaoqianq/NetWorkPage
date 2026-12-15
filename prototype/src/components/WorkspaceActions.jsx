@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Check, ClockCounterClockwise, Database, FolderSimple, GearSix, Moon, Palette, PuzzlePiece, ShareNetwork, Sparkle, Sun, Tag } from '@phosphor-icons/react';
+import { Bell, CalendarCheck, Check, ClockCounterClockwise, Database, FolderSimple, GearSix, Moon, Palette, PuzzlePiece, ShareNetwork, Sparkle, Sun, Tag } from '@phosphor-icons/react';
 import { THEMES } from '../useTheme.js';
 
 const tools = [
@@ -10,7 +10,7 @@ const tools = [
   ['data', '数据', '数据管理', Database, false],
 ];
 
-export function WorkspaceActions({ demo = false, admin, active = '', unreadNotifications = 0, extensionPresence = null, theme = 'light', onThemeChange, onSelect }) {
+export function WorkspaceActions({ demo = false, admin, active = '', unreadNotifications = 0, planDockOpen = false, planOverdueCount = 0, planActiveCount = 0, onTogglePlanDock, onOpenOverdueModal, extensionPresence = null, theme = 'light', onThemeChange, onSelect }) {
   const [openMenu, setOpenMenu] = useState('');
   const root = useRef(null);
   const trigger = useRef(null);
@@ -40,6 +40,35 @@ export function WorkspaceActions({ demo = false, admin, active = '', unreadNotif
     </button>
   );
   return <div className="workspace-actions" ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(''); }}>
+    {onTogglePlanDock && (
+      <button
+        type="button"
+        className={`topbar-tool-button ${planDockOpen ? 'active' : ''} ${planOverdueCount > 0 ? 'has-overdue-plan' : ''}`}
+        title={planOverdueCount > 0 ? `随行计划边栏（有 ${planOverdueCount} 项已过期，Alt+P 切换）` : `随行计划边栏（${planActiveCount} 项待办，Alt+P 切换）`}
+        aria-label="切换随行计划边栏"
+        aria-pressed={planDockOpen}
+        onClick={() => { setOpenMenu(''); onTogglePlanDock(); }}
+      >
+        <CalendarCheck size={17} weight={planDockOpen || planOverdueCount > 0 ? 'fill' : 'regular'} />
+        <span>计划</span>
+        {planOverdueCount > 0 ? (
+          <i className="topbar-badge is-danger" aria-label={`${planOverdueCount} 项计划已过期`}>{planOverdueCount > 99 ? '99+' : planOverdueCount}</i>
+        ) : planActiveCount > 0 ? (
+          <i className="topbar-badge is-soft" aria-label={`${planActiveCount} 项待办计划`}>{planActiveCount > 99 ? '99+' : planActiveCount}</i>
+        ) : null}
+      </button>
+    )}
+    {planOverdueCount > 0 && onOpenOverdueModal && (
+      <button
+        type="button"
+        className="topbar-overdue-pill"
+        title="查看并处理已过期计划"
+        onClick={() => { setOpenMenu(''); onOpenOverdueModal(); }}
+      >
+        <span className="overdue-pulse-dot" aria-hidden="true" />
+        <span>{planOverdueCount} 项过期</span>
+      </button>
+    )}
     {tools.filter(([, , , , allowDemo]) => !demo || allowDemo).map(([id, shortLabel, label, Icon]) => (
       <button key={id} type="button" className={`topbar-tool-button ${active === id ? 'active' : ''} ${id === 'devices' && extConnected ? 'is-ext-connected' : ''}`} title={id === 'devices' && extConnected ? `浏览器扩展已连接 (v${extVersion})` : label} aria-label={label} aria-pressed={active === id} onClick={() => { setOpenMenu(''); onSelect(id); }}>
         {id === 'devices' && extConnected ? <i className="ext-live-dot" aria-hidden="true" /> : <Icon size={17} />}

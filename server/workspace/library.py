@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Count, Max, Q, Sum
 from django.utils import timezone
-from workspace.models import Site, Endpoint, Category, Collection, Visit, UserWorkspace
+from workspace.models import Site, Endpoint, Category, Collection, Visit, UserWorkspace, Plan
 from workspace.http import api, body, owned, ApiError, user_dto
 from workspace.validation import normalized_site
 
@@ -99,7 +99,10 @@ def workspace_revision(user):
     values = Site.objects.filter(owner=user).aggregate(count=Count('id'), latest=Max('updated_at'),
                                                        versions=Sum('version', default=0))
     latest = values['latest'].isoformat() if values['latest'] else ''
-    return f"{values['count']}:{values['versions']}:{latest}"
+    pvalues = Plan.objects.filter(owner=user).aggregate(count=Count('id'), latest=Max('updated_at'),
+                                                        versions=Sum('version', default=0))
+    platest = pvalues['latest'].isoformat() if pvalues['latest'] else ''
+    return f"{values['count']}:{values['versions']}:{latest}|{pvalues['count']}:{pvalues['versions']}:{platest}"
 
 
 def collection_dto(collection):
@@ -155,6 +158,7 @@ def save_site(user, data, site=None, description_source='manual'):
 @api(['GET'])
 def workspace(request):
     from workspace.social import unread_counts
+    from workspace.plans import plan_counts_for
     defaults(request.user)
     recent = Visit.objects.filter(owner=request.user).order_by('-opened_at').values_list('site_id', flat=True)[:50]
     page = site_page(request.user)
@@ -163,7 +167,8 @@ def workspace(request):
             'categories': list(Category.objects.filter(owner=request.user).values_list('name', flat=True)),
             'recent': list(dict.fromkeys(str(pk) for pk in recent)), 'user': user_dto(request.user),
             'revision': workspace_revision(request.user),
-            **unread_counts(request.user)}
+            **unread_counts(request.user),
+            **plan_counts_for(request.user)}
 
 
 @api(['GET'], rate=180)

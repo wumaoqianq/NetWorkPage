@@ -1,8 +1,9 @@
-import { Archive, EnvelopeSimple, FolderSimple, GearSix, House, Plus, SidebarSimple, Stack, Tag, Trash, SquaresFour, X } from '@phosphor-icons/react';
+import { Archive, CalendarCheck, EnvelopeSimple, FolderSimple, GearSix, House, Plus, SidebarSimple, Stack, Tag, Trash, SquaresFour, X } from '@phosphor-icons/react';
 import { UserAvatar } from './UserAvatar.jsx';
 
 const navigation = [
   ['home', '我的工作台', House],
+  ['plans', '我的计划', CalendarCheck],
   ['all', '全部网站', SquaresFour],
   ['deployments', '我的部署', Stack],
   ['inbox', '通信箱', EnvelopeSimple],
@@ -22,6 +23,8 @@ export function Sidebar({
   onNavigate,
   onToggleCollapse,
   inboxCount,
+  planActiveCount = 0,
+  planOverdueCount = 0,
   onClose,
   onSettings,
   onManage,
@@ -42,7 +45,11 @@ export function Sidebar({
         <Icon size={18} weight={active ? 'fill' : 'regular'} />
         <span>{label}</span>
         {countVal > 0 && (
-          <span className={`count-badge ${key === 'inbox' ? 'is-accent' : ''}`} aria-label={`${countVal} 条`}>
+          <span
+            className={`count-badge ${extra.badgeClass || (key === 'inbox' ? 'is-accent' : '')}`}
+            title={extra.badgeTitle}
+            aria-label={extra.badgeAria || `${countVal} 条`}
+          >
             {countVal}
           </span>
         )}
@@ -76,7 +83,18 @@ export function Sidebar({
 
         <nav className="main-navigation" aria-label="主要导航">
           {/* 「我的工作台」与「全部网站」计数相同，只在全部网站上显示，避免重复数字 */}
-          {navigation.map(([key, label, Icon]) => item(key, label, Icon, { count: key === 'inbox' ? inboxCount : key === 'home' ? 0 : navCounts[key] }))}
+          {navigation.map(([key, label, Icon]) => {
+            if (key === 'plans') {
+              const hasOverdue = planOverdueCount > 0;
+              return item(key, label, Icon, {
+                count: hasOverdue ? planOverdueCount : planActiveCount,
+                badgeClass: hasOverdue ? 'is-danger' : 'is-accent',
+                badgeTitle: hasOverdue ? `${planOverdueCount} 项计划已过期` : `${planActiveCount} 项待办计划`,
+                badgeAria: hasOverdue ? `${planOverdueCount} 项已过期` : `${planActiveCount} 项待办`,
+              });
+            }
+            return item(key, label, Icon, { count: key === 'inbox' ? inboxCount : key === 'home' ? 0 : navCounts[key] });
+          })}
         </nav>
 
         <div className="nav-divider" />
