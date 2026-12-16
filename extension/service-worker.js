@@ -15,6 +15,7 @@ import { captureIconInPage } from './icon-page-capture.js';
 import { buildIconCandidates } from './icon-format.js';
 import { dataUrlToBlob } from './capture-compress.js';
 import { compressInWorker } from './worker-compress.js';
+import { createStoreUpdater, compareVersions } from './store-update.js';
 
 const SYNC_ALARM = 'workspace-outbox-sync';
 const CONFIG_KEY = 'workspaceState'; // 仅设备配置：connection / optionsCache / release
@@ -41,6 +42,24 @@ const bookmarks = createBookmarkImporter({ request,
   permission: () => chrome.permissions.contains({ permissions: ['bookmarks'] }) });
 const workspace = createWorkspace({ config, outbox, request, bookmarks, now: Date.now,
   extensionVersion: () => chrome.runtime.getManifest().version });
+async function hasActiveViews() {
+  try {
+    if (typeof chrome.runtime.getContexts === 'function') {
+      const contexts = await chrome.runtime.getContexts({ contextTypes: ['POPUP', 'TAB'] });
+      return Array.isArray(contexts) && contexts.length > 0;
+    }
+    const base = chrome.runtime.getURL('');
+    const tabs = await chrome.tabs.query({}).catch(() => []);
+    return tabs.some(tab => typeof tab.url === 'string' && tab.url.startsWith(base));
+  } catch { return false; }
+}
+const storeUpdater = createStoreUpdater({
+  getManifest: () => chrome.runtime.getManifest(),
+  requestUpdateCheck: typeof chrome.runtime.requestUpdateCheck === 'function'
+    ? cb => chrome.runtime.requestUpdateCheck(cb) : null,
+  reload: () => chrome.runtime.reload(),
+  hasActiveViews,
+});
 
 let chain = Promise.resolve();
 let draftChain = Promise.resolve();
@@ -82,6 +101,7 @@ async function synchronize() {
   await workspace.flush();
   await outbox.prune();
   await refreshBadge();
+  await storeUpdater.tryAutoApply();
 }
 
 // 短窗口采集：只接收页面声明的同源栅格候选，跨域候选交阶段 D 服务端，不在客户端抓取。
@@ -123,9 +143,12 @@ const entry = createCaptureEntry({ getConnection: async () => (await config.read
 // 1.10.0：default_popup 由浏览器直接弹出，不再注册 action.onClicked（打开新标签页的旧入口）。
 // 保留的 _execute_action 快捷键同样打开弹窗；所有采集由弹窗的 capture-open 消息触发。
 chrome.runtime.onInstalled.addListener(() => {
-  void storage.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  void storage.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
   void ensureAlarm();
   void serial(async () => { await migrateLegacy(); await synchronize(); });
+});
+chrome.runtime.onUpdateAvailable?.addListener(details => {
+  void serial(() => storeUpdater.onUpdateAvailable(details));
 });
 chrome.runtime.onStartup.addListener(() => {
   void ensureAlarm();
@@ -160,10 +183,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   const task = () => {
     if (message.type === 'capture-open') return entry.openForPopup(message.tab || {});
     if (message.type === 'capture-recapture') return entry.recapture(message.draftId);
+    if (message.type === 'store-update-state') return Promise.resolve(storeUpdater.state());
+    if (message.type === 'check-store-update') return storeUpdater.check({ force: message.force === true });
+    if (message.type === 'apply-store-update') return Promise.resolve(storeUpdater.applyUpdate());
     return workspace.handle(message);
   };
   // 按捕获 ID 读取快照及获取整理选项不阻塞发件箱的本机保存回执。
-  const readOnly = ['capture-status', 'capture-draft', 'capture-options'].includes(message.type);
+  const readOnly = ['capture-status', 'capture-draft', 'capture-options', 'store-update-state', 'check-store-update'].includes(message.type);
   let result;
   if (readOnly) result = task();
   else if (['capture-open', 'capture-submit'].includes(message.type)) {
@@ -172,7 +198,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     draftChain = result.catch(() => {});
   } else result = serial(task);
   result.then(data => {
-    respond({ ok: true, data: message.type === 'capture-options' ? data.data : data });
+    const payload = message.type === 'capture-options' ? data.data
+      : ['status', 'capture-draft'].includes(message.type) && data && typeof data === 'object'
+        ? { ...data, storeUpdate: storeUpdater.state() } : data;
+    respond({ ok: true, data: payload });
+    if (message.type === 'release' && compareVersions(data?.version, data?.currentVersion) > 0) {
+      void storeUpdater.check({ force: false }).catch(() => {});
+    }
     if (message.type === 'capture-options') void serial(() => workspace.cacheCaptureOptions(data)).catch(() => {});
     if (['capture-submit', 'capture-retry', 'capture', 'retry', 'pair'].includes(message.type)) {
       scheduleSync();

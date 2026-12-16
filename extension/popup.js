@@ -4,7 +4,7 @@ import { $, send, showMessage } from './ui.js';
 import { compressInPage } from './capture-compress.js';
 
 // 与 manifest.json 同步：识别「目录已更新但浏览器未重新加载」的混合态。
-const BUILD_VERSION = '1.15.0';
+const BUILD_VERSION = '1.16.0';
 const MAX_RAW = 8 * 1024 * 1024;
 let draftId = null, submitted = false, pollTimer = null, lastPhase = '';
 let ready = false;
@@ -242,13 +242,18 @@ $('#capture-form').addEventListener('submit', async event => {
   }
 });
 $('#check-save').addEventListener('click', () => startPolling());
+$('#update-now')?.addEventListener('click', async () => {
+  try {
+    const res = await send({ type: 'apply-store-update' });
+    if (!res?.reloading) showMessage((await send({ type: 'check-store-update', force: true })).message);
+  } catch (error) { showMessage(error.message, true); }
+});
 $('#shot-retry').addEventListener('click', async () => {
   renderShot('capturing', '正在重新截图…');
   try {
     const result = await send({ type: 'capture-recapture', draftId });
     if (!result.ok) { renderShot('unavailable', result.reason || '原页面已切换或权限不可确认，不采集新页面。'); return; }
-    const data = await send({ type: 'capture-draft', draftId });
-    await showShotFromDraft(data.draft);
+    await showShotFromDraft((await send({ type: 'capture-draft', draftId })).draft);
   } catch (error) { renderShot('unavailable', error.message); }
 });
 $('#shot-drop').addEventListener('click', async () => {
@@ -260,9 +265,7 @@ async function init() {
   const { tab, reason } = await resolveActiveTab();
   if (!tab) {
     renderTarget({ target: { title: '（未命名页面）', url: '', unsupportedReason: reason } }, null);
-    renderShot('unavailable', '当前没有可收藏的普通网页。');
-    setSave(true, '目标不可用');
-    return;
+    renderShot('unavailable', '当前没有可收藏的普通网页。'); setSave(true, '目标不可用'); return;
   }
   renderShot('capturing');
   try {
@@ -272,15 +275,10 @@ async function init() {
       showMessage('扩展文件已更新但浏览器尚未重新加载，请在 edge://extensions 点击「重新加载」。', true);
     }
     const data = await send({ type: 'capture-draft', draftId });
-    renderTarget(data.draft, data.connection);
-    renderOptions(data.options);
-    send({ type: 'capture-options' }).then(renderOptions).catch(() => {
-      if (!data.options) $('#options-hint').textContent = '暂时无法读取整理选项，可以先保存到未分类。';
-    });
-    if (data.draft.icon?.displayUrl) {
-      $('#page-icon').src = data.draft.icon.displayUrl;
-      $('#page-icon').hidden = false; $('#page-letter').hidden = true;
-    }
+    if (data.storeUpdate?.pendingReady) { $('#update-banner-text').textContent = `商店新版 v${data.storeUpdate.pendingVersion} 已就绪`; $('#update-banner').hidden = false; }
+    renderTarget(data.draft, data.connection); renderOptions(data.options);
+    send({ type: 'capture-options' }).then(renderOptions).catch(() => { if (!data.options) $('#options-hint').textContent = '暂时无法读取整理选项，可以先保存到未分类。'; });
+    if (data.draft.icon?.displayUrl) { $('#page-icon').src = data.draft.icon.displayUrl; $('#page-icon').hidden = false; $('#page-letter').hidden = true; }
     await showShotFromDraft(data.draft);
     if (data.restoredStatus) {
       submitted = true; renderStatus(data.restoredStatus);

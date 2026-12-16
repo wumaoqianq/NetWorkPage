@@ -87,23 +87,27 @@
       </div>
     </details>
 
-    <details class="card-fold">
+    <details class="card-fold" id="release-fold">
       <summary>
         <span class="fold-title">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>
-          <span>扩展版本与更新说明</span>
+          <span>扩展版本与在线更新</span>
         </span>
         <span class="fold-right">
-          <span class="fold-meta">默认兼容</span>
+          <span id="update-channel-badge" class="fold-meta">自动更新</span>
           <svg class="fold-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
         </span>
       </summary>
       <div class="card-fold-body">
         <div class="section-title">
           <p id="release-status" class="muted">正在读取版本信息；检查失败不会影响收藏。</p>
-          <button id="check-release" type="button">检查兼容版本</button>
+          <div class="actions">
+            <button id="apply-update" type="button" class="primary" hidden>立即重启应用新版</button>
+            <button id="check-release" type="button">检查并在线更新</button>
+          </div>
         </div>
-        <p class="hint">更新前先等待或保留队列，备份旧目录后解压覆盖，并在原扩展条目点击重新加载。不要先卸载，以免删除本地队列。</p>
+        <p id="update-detail" class="hint" hidden></p>
+        <p class="hint">商店版支持免开发者模式自动在线更新，也可随时点击上方按钮立即向应用商店拉取新版并自动生效。本地解压版需覆盖目录后重载，更新前切勿先卸载以免清空本地待同步队列。</p>
       </div>
     </details>
 

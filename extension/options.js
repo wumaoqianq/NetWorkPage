@@ -62,9 +62,20 @@ function render(state) {
     ? `设备：${connection.device.name || connection.device.id} · 凭据有效期至 ${new Date(connection.expiresAt).toLocaleString('zh-CN')}` : '';
   $('#pause').textContent = connection?.paused ? `同步已暂停：${connection.pauseReason} 请重新配对。` : '';
   const release = state.release;
+  const su = state.storeUpdate;
   $('#release-status').textContent = release?.version
-    ? `当前版本 ${release.currentVersion} / 可用版本 ${release.version} · 协议 ${release.protocolRange?.min}–${release.protocolRange?.max}`
-    : `当前版本 ${chrome.runtime.getManifest().version}；兼容检查失败不会影响收藏。`;
+    ? `当前版本 ${release.currentVersion} / 服务器最新 ${release.version} · 协议 ${release.protocolRange?.min}–${release.protocolRange?.max}`
+    : `当前版本 ${chrome.runtime.getManifest().version} · ${su?.channelLabel || '检查失败不会影响收藏'}`;
+  const badge = $('#update-channel-badge');
+  if (badge && su) {
+    badge.textContent = su.pendingReady ? `新版 v${su.pendingVersion} 已就绪` : su.channelLabel;
+    badge.classList.toggle('active', su.managed || su.pendingReady);
+  }
+  if ($('#apply-update')) $('#apply-update').hidden = !su?.pendingReady;
+  if (su?.pendingReady && $('#update-detail')) {
+    $('#update-detail').textContent = `商店新版 v${su.pendingVersion} 已下载就绪，点击「立即重启应用新版」即可生效。`;
+    $('#update-detail').hidden = false;
+  }
   $('#disconnect').disabled = !connection;
   $('#open-workspace').disabled = !connection;
   if (!$('#server').value && connection) $('#server').value = connection.server;
@@ -147,8 +158,32 @@ if (new URLSearchParams(location.search).get('autopair') === '1') {
   }).catch(() => {});
 }
 
+$('#apply-update')?.addEventListener('click', async () => {
+  try {
+    const res = await send({ type: 'apply-store-update' });
+    if (!res?.reloading) showMessage(res?.message || '暂无待应用更新。');
+  } catch (error) { showMessage(error.message, true); }
+});
 $('#check-release').addEventListener('click', async () => {
-  try { const release = await send({ type: 'release' });
-    $('#release-status').textContent = `当前版本 ${release.currentVersion} / 可用版本 ${release.version}；检查时间 ${new Date(release.checkedAt).toLocaleString('zh-CN')}`;
+  const btn = $('#check-release');
+  const detail = $('#update-detail');
+  btn.disabled = true; btn.textContent = '正在检查…';
+  try {
+    const storeRes = await send({ type: 'check-store-update', force: true });
+    if (detail) { detail.textContent = storeRes.message; detail.hidden = !storeRes.message; }
+    if ($('#apply-update')) $('#apply-update').hidden = !storeRes.pendingReady;
+    const badge = $('#update-channel-badge');
+    if (badge) {
+      badge.textContent = storeRes.pendingReady ? `新版 v${storeRes.pendingVersion} 已就绪`
+        : storeRes.status === 'update_available' ? `发现 v${storeRes.version || '新版'}` : storeRes.channelLabel;
+      badge.classList.toggle('active', storeRes.managed || storeRes.pendingReady);
+    }
+    if (currentState?.connection) {
+      const release = await send({ type: 'release' }).catch(() => null);
+      if (release?.version) {
+        $('#release-status').textContent = `当前版本 ${release.currentVersion} / 服务器最新 ${release.version}；检查时间 ${new Date(release.checkedAt).toLocaleString('zh-CN')}`;
+      }
+    }
   } catch (error) { showMessage(`${error.message} 收藏功能保持可用。`, true); }
+  finally { btn.disabled = false; btn.textContent = '检查并在线更新'; }
 });

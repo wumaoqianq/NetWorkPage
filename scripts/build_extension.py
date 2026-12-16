@@ -19,8 +19,8 @@ RUNTIME_FILES = [
     'outbox-store.js', 'outbox.js', 'outbox-model.js', 'migration.js', 'migration-run.js', 'workspace.js',
     # 阶段 C：短窗口采集 + 页面内压缩 + 独立 revision 条件上传
     'capture-entry.js', 'capture-compress.js', 'asset-upload.js', 'asset-manager.js',
-    # 1.10.0：工具栏小弹窗 + 后台 OffscreenCanvas 压缩兜底
-    'popup.css', 'worker-compress.js', 'raw-preview.js', 'workspace-presence.js',
+    # 1.10.0：工具栏小弹窗 + 后台 OffscreenCanvas 压缩兜底；1.16.0：原生商店自动/手动在线更新
+    'popup.css', 'worker-compress.js', 'raw-preview.js', 'workspace-presence.js', 'store-update.js',
     'README.md', 'icons/PHOSPHOR-LICENSE.txt',
     'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png',
 ]
@@ -73,6 +73,8 @@ def build_extension(root, run_checks=False):
         release['releaseNotes'] = '1.14.0：放宽最低内核版本要求至 Chromium 88，全面兼容 ego lite 等轻量/多内核 Chromium 浏览器；保留赛博星轨「W」新 Logo 与网页一键自动配对能力。'
     elif version == '1.15.0':
         release['releaseNotes'] = '1.15.0：全面对齐主站 Precision Studio 与 Obsidian Midnight 浅深双核视觉风格；弹窗「收藏到网站库」按钮置顶并固定在操作坞，不随页面下滑移动；截图预览、备注与标记、完整站点配置等默认项默认收缩并实时展示状态胶囊，同步优化扩展设置页、独立收藏页与书签导入页。'
+    elif version == '1.16.0':
+        release['releaseNotes'] = '1.16.0：新增免开发者模式原生商店在线更新（接入 runtime.onUpdateAvailable 空闲自动静默切换与 runtime.requestUpdateCheck 扩展内一键立即检查/应用新版），兼容 Edge Add-ons 与 Chrome Web Store 双商店渠道，并补齐低版本 Chromium/ego lite API 防护。'
     manifest_path = extension / 'release.json'
     pending_manifest = extension / '.release.json.pending'
     pending_manifest.write_text(json.dumps(release, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
