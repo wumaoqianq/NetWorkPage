@@ -1745,3 +1745,313 @@
     padding: 11px 5px 10px 6px;
   }
 }
+
+
+/* ==========================================================================
+   计划内容附件（图片缩略图、文档小文件 ≤ 10MB 与灯箱预览）
+   ========================================================================== */
+.plan-upload-zone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+.plan-upload-zone:hover,
+.plan-upload-zone.is-dragover {
+  border-color: var(--accent-solid, var(--green));
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+.plan-upload-zone > svg {
+  flex: none;
+  color: var(--accent-solid, var(--green));
+}
+.plan-upload-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.plan-upload-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.plan-upload-copy span {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.plan-editor-att-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.plan-editor-att-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.plan-editor-att-thumb {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  flex: none;
+  cursor: zoom-in;
+}
+.plan-editor-att-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.plan-editor-att-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  border: 1px solid var(--green-line);
+}
+.plan-editor-att-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.plan-editor-att-name {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-editor-att-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.plan-upload-bar {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+.plan-upload-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent-solid, var(--green));
+  transition: width 0.16s ease;
+}
+.plan-editor-att-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+/* 卡片与侧栏中的附件展示条 */
+.plan-att-strip {
+  display: grid;
+  gap: 7px;
+  margin-top: 2px;
+}
+.plan-att-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.plan-att-thumb-btn {
+  position: relative;
+  width: 72px;
+  height: 54px;
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  cursor: zoom-in;
+  transition: transform 0.16s var(--ease-spring), border-color 0.15s ease;
+}
+.plan-att-strip.is-compact .plan-att-thumb-btn {
+  width: 52px;
+  height: 40px;
+  border-radius: 7px;
+}
+.plan-att-thumb-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-solid, var(--green));
+}
+.plan-att-thumb-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.plan-att-thumb-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.56);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.plan-att-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-att-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.plan-att-strip.is-compact .plan-att-file-chip {
+  max-width: 176px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+.plan-att-file-chip:hover {
+  border-color: var(--green-line);
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+.plan-att-file-chip > svg:first-child {
+  flex: none;
+  color: var(--accent-solid, var(--green));
+}
+.plan-att-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.plan-att-file-size {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.plan-att-dl-icon {
+  flex: none;
+  opacity: 0.7;
+}
+.plan-att-more-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* 图片全屏灯箱 */
+.plan-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--backdrop, rgba(15, 23, 42, 0.65));
+  backdrop-filter: blur(8px);
+}
+.plan-lightbox-shell {
+  width: min(92vw, 960px);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.plan-lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-lightbox-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.plan-lightbox-title svg {
+  flex: none;
+  color: var(--accent-solid, var(--green));
+}
+.plan-lightbox-title strong {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-lightbox-title span {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.plan-lightbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.plan-lightbox-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--surface-subtle);
+  overflow: auto;
+}
+.plan-lightbox-stage img {
+  max-width: 100%;
+  max-height: calc(90dvh - 100px);
+  border-radius: 10px;
+  object-fit: contain;
+  box-shadow: var(--shadow-md);
+}

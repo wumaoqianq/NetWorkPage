@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from workspace.http import api, body, owned, ApiError
 from workspace.models import Plan, Site
+from workspace.plan_files import plan_file_dto, purge_plan_attachments, sync_plan_attachments
 from workspace.validation import text
 
 MAX_PLANS = 1000
@@ -125,6 +126,8 @@ def compute_next_due(due_at, recurrence, now=None):
 
 
 def plan_dto(plan):
+    ready_files = [a for a in plan.attachments.all() if a.status == 'ready']
+    ready_files.sort(key=lambda item: item.created_at)
     return {
         'id': str(plan.pk),
         'title': plan.title,
@@ -136,6 +139,7 @@ def plan_dto(plan):
         'tags': list(plan.tags or []),
         'subtasks': list(plan.subtasks or []),
         'siteIds': list(plan.site_ids or []),
+        'attachments': [plan_file_dto(att) for att in ready_files],
         'pinned': bool(plan.pinned),
         'completedAt': plan.completed_at.isoformat() if plan.completed_at else None,
         'version': plan.version,
@@ -178,7 +182,11 @@ def _resolve_snooze_due(data, now=None):
 @api(['GET', 'POST'], rate=180)
 def plans_collection(request):
     if request.method == 'GET':
-        records = list(Plan.objects.filter(owner=request.user).order_by('-pinned', 'due_at', '-created_at')[:MAX_PLANS])
+        records = list(
+            Plan.objects.filter(owner=request.user)
+            .prefetch_related('attachments')
+            .order_by('-pinned', 'due_at', '-created_at')[:MAX_PLANS]
+        )
         now = timezone.now()
         active = [p for p in records if p.status != 'done']
         overdue = [p for p in active if p.due_at and p.due_at < now]
@@ -229,6 +237,8 @@ def plans_collection(request):
             pinned=pinned,
             completed_at=completed_at,
         )
+        if 'attachmentIds' in data:
+            sync_plan_attachments(request.user, plan, data.get('attachmentIds'))
     return {'plan': plan_dto(plan)}
 
 
@@ -239,7 +249,9 @@ def plan_detail(request, pk):
         return {'plan': plan_dto(plan)}
 
     if request.method == 'DELETE':
-        plan.delete()
+        with transaction.atomic():
+            purge_plan_attachments(plan)
+            plan.delete()
         return {'deleted': True, 'id': str(pk)}
 
     data = body(request)
@@ -290,8 +302,11 @@ def plan_detail(request, pk):
         plan.pinned = bool(data.get('pinned'))
         update_fields.append('pinned')
 
-    plan.version += 1
-    plan.save(update_fields=list(dict.fromkeys(update_fields)))
+    with transaction.atomic():
+        if 'attachmentIds' in data:
+            sync_plan_attachments(request.user, plan, data.get('attachmentIds'))
+        plan.version += 1
+        plan.save(update_fields=list(dict.fromkeys(update_fields)))
     return {'plan': plan_dto(plan)}
 
 

@@ -378,6 +378,7 @@ export function App({ demo = false, user, onUserUpdate, onLogout }) {
         plan={planEditor.id ? planEditor : null}
         sites={workspace.sites}
         allTags={allPlanTags}
+        demo={demo}
         onClose={() => setPlanEditor(null)}
         onSave={payload => (planEditor.id ? plans.updatePlan(planEditor.id, payload, '计划已保存') : plans.createPlan(payload))}
         onDelete={planEditor.id ? plans.deletePlan : undefined}

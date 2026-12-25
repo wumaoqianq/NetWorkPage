@@ -179,6 +179,7 @@ export function usePlans({ user, demo = false, viewportWidth = 1440, syncRevisio
           tags: Array.isArray(payload.tags) ? payload.tags : [],
           subtasks: Array.isArray(payload.subtasks) ? payload.subtasks : [],
           siteIds: Array.isArray(payload.siteIds) ? payload.siteIds : [],
+          attachments: Array.isArray(payload.attachments) ? payload.attachments : [],
           pinned: Boolean(payload.pinned),
           completedAt: payload.status === 'done' ? nowIso : null,
           version: 1,

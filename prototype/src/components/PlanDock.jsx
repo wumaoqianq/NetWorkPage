@@ -4,6 +4,7 @@ import {
   ClockCountdown, PencilSimple, Plus, PushPin, Repeat, SidebarSimple, Sparkle, WarningCircle, X,
 } from '@phosphor-icons/react';
 import { SiteIcon } from './SiteIcon.jsx';
+import { PlanAttachmentStrip, PlanImageLightbox } from './PlanAttachments.jsx';
 import {
   classifyPlanBucket,
   formatRelativeDue,
@@ -40,6 +41,7 @@ export function PlanDock({
   const [quickPrio, setQuickPrio] = useState('medium');
   const [quickBusy, setQuickBusy] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
+  const [previewImage, setPreviewImage] = useState(null);
 
   const siteMap = useMemo(() => new Map(sites.map(s => [s.id, s])), [sites]);
 
@@ -172,6 +174,12 @@ export function PlanDock({
                 {linked.length > 2 && <span className="plan-site-more">+{linked.length - 2}</span>}
               </div>
             )}
+
+            <PlanAttachmentStrip
+              attachments={plan.attachments}
+              compact
+              onPreviewImage={setPreviewImage}
+            />
 
             {expanded && prog.total > 0 && (
               <ul className="dock-subtask-list">
@@ -404,6 +412,7 @@ export function PlanDock({
           </button>
         </footer>
       </aside>
+      <PlanImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
     </>
   );
 }

@@ -342,3 +342,26 @@ class Plan(Owned):
             models.Index(fields=['owner', 'status', 'due_at']),
             models.Index(fields=['owner', '-updated_at']),
         ]
+
+
+class PlanAttachment(Owned):
+    """计划私有附件：支持图片、文档及小文件（单文件上限 10MB），严格按 owner 隔离。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    plan = models.ForeignKey(Plan, related_name='attachments', null=True, blank=True, on_delete=models.CASCADE)
+    original_name = models.CharField(max_length=255)
+    mime = models.CharField(max_length=120, default='application/octet-stream')
+    kind = models.CharField(max_length=16, default='file')
+    size = models.PositiveIntegerField()
+    uploaded_bytes = models.PositiveIntegerField(default=0)
+    storage_key = models.CharField(max_length=160, unique=True)
+    status = models.CharField(max_length=16, default='uploading')
+    width = models.PositiveIntegerField(default=0)
+    height = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['plan', 'created_at']),
+            models.Index(fields=['owner', 'plan', 'status']),
+            models.Index(fields=['status', 'created_at']),
+        ]

@@ -5,6 +5,7 @@ import {
   Play, Plus, PushPin, Repeat, Sparkle, Tag, Trash, WarningCircle, X,
 } from '@phosphor-icons/react';
 import { SiteIcon } from './SiteIcon.jsx';
+import { PlanAttachmentStrip, PlanImageLightbox } from './PlanAttachments.jsx';
 import {
   PLAN_PRIORITIES,
   PLAN_RECURRENCES,
@@ -47,6 +48,7 @@ export function PlanWorkspaceView({
   const [layoutMode, setLayoutMode] = useState('list'); // list | board
   const [doneCollapsed, setDoneCollapsed] = useState(true);
   const [expandedSubtasks, setExpandedSubtasks] = useState(() => new Set());
+  const [previewImage, setPreviewImage] = useState(null);
 
   // 顶部极速创建条状态
   const [title, setTitle] = useState('');
@@ -190,6 +192,12 @@ export function PlanWorkspaceView({
             </div>
 
             {plan.description && <p className="plan-card-desc">{plan.description}</p>}
+
+            <PlanAttachmentStrip
+              attachments={plan.attachments}
+              compact={compact}
+              onPreviewImage={setPreviewImage}
+            />
 
             {(prog.total > 0 || linked.length > 0 || (plan.tags || []).length > 0) && (
               <div className="plan-card-meta-row">
@@ -574,6 +582,7 @@ export function PlanWorkspaceView({
             })}
         </section>
       )}
+      <PlanImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 }

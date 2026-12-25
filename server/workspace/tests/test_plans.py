@@ -1,6 +1,12 @@
+import io
+import tempfile
 from datetime import timedelta
+from pathlib import Path
+from django.test import override_settings
 from django.utils import timezone
-from workspace.models import Plan
+from PIL import Image
+from workspace.models import Plan, PlanAttachment
+from workspace.plan_files import attachment_path
 from workspace.tests.base import ApiTest
 
 
@@ -131,3 +137,105 @@ class PlanManagementTests(ApiTest):
         # 未来计划与已完成计划的截止时间不应被改动
         self.assertEqual(Plan.objects.get(pk=p_future['id']).version, 1)
         self.assertEqual(Plan.objects.get(pk=p_done['id']).version, 1)
+
+    def _upload_plan_file(self, name, raw_bytes, mime='application/octet-stream', plan_id=None, chunk_size=None):
+        payload = {'name': name, 'size': len(raw_bytes), 'mime': mime}
+        if plan_id:
+            payload['planId'] = plan_id
+        init = self.send('/api/plans/files/init', payload)
+        self.assertEqual(init.status_code, 200, init.content)
+        file_id = init.json()['file']['id']
+        step = chunk_size or len(raw_bytes)
+        offset = 0
+        while offset < len(raw_bytes):
+            part = raw_bytes[offset:offset + step]
+            res = self.client.post(
+                f'/api/plans/files/{file_id}/chunk?offset={offset}',
+                data=part,
+                content_type='application/octet-stream',
+            )
+            self.assertEqual(res.status_code, 200, res.content)
+            offset += len(part)
+        done = self.send(f'/api/plans/files/{file_id}/complete', {})
+        self.assertEqual(done.status_code, 200, done.content)
+        return done.json()['file']
+
+    def test_plan_attachments_images_docs_limits_and_isolation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with override_settings(PLAN_ATTACHMENT_DIR=Path(tmp)):
+                # 1. 超过 10MB 直接拒绝（413）
+                too_big = self.send('/api/plans/files/init', {
+                    'name': 'huge.pdf',
+                    'size': 10 * 1024 * 1024 + 1,
+                    'mime': 'application/pdf',
+                })
+                self.assertEqual(too_big.status_code, 413)
+                self.assertEqual(too_big.json()['code'], 'file_too_large')
+
+                # 2. 上传真实 PNG 图片（分片上传）+ PDF 文档 + SVG 文件（验证 SVG 不可内联）
+                buf = io.BytesIO()
+                Image.new('RGB', (48, 32), (11, 135, 112)).save(buf, format='PNG')
+                png_bytes = buf.getvalue()
+                img_file = self._upload_plan_file('架构截图.png', png_bytes, 'image/png', chunk_size=max(1, len(png_bytes) // 2))
+                self.assertEqual(img_file['kind'], 'image')
+                self.assertEqual(img_file['width'], 48)
+                self.assertEqual(img_file['height'], 32)
+                self.assertTrue(img_file['previewUrl'].endswith('?inline=1'))
+
+                doc_bytes = b'%PDF-1.4\nplan spec document\n'
+                doc_file = self._upload_plan_file('周报方案.pdf', doc_bytes, 'application/pdf')
+                self.assertEqual(doc_file['kind'], 'document')
+                self.assertEqual(doc_file['previewUrl'], '')
+
+                svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+                svg_file = self._upload_plan_file('vector.svg', svg_bytes, 'image/svg+xml')
+                self.assertNotEqual(svg_file['kind'], 'image')
+                self.assertEqual(svg_file['previewUrl'], '')
+
+                # 3. 绑定到新建计划
+                created = self.send('/api/plans', {
+                    'title': '带附件的执行计划',
+                    'attachmentIds': [img_file['id'], doc_file['id'], svg_file['id']],
+                })
+                self.assertEqual(created.status_code, 200)
+                plan = created.json()['plan']
+                self.assertEqual(len(plan['attachments']), 3)
+
+                # 4. 图片内联预览与文档/SVG 强制下载响应头检查
+                inline_res = self.client.get(f"/api/plans/files/{img_file['id']}/content?inline=1")
+                self.assertEqual(inline_res.status_code, 200)
+                self.assertEqual(inline_res['Content-Type'], 'image/png')
+                self.assertIn('inline;', inline_res['Content-Disposition'])
+                self.assertEqual(b''.join(inline_res.streaming_content), png_bytes)
+
+                svg_res = self.client.get(f"/api/plans/files/{svg_file['id']}/content?inline=1")
+                self.assertEqual(svg_res.status_code, 200)
+                self.assertEqual(svg_res['Content-Type'], 'application/octet-stream')
+                self.assertIn('attachment;', svg_res['Content-Disposition'])
+                self.assertEqual(b''.join(svg_res.streaming_content), svg_bytes)
+
+                # 5. 多账号严格隔离：账号 B 无法访问、下载、删除或越权绑定账号 A 的附件
+                self.client.force_login(self.b)
+                self.assertEqual(self.client.get(f"/api/plans/files/{img_file['id']}/content").status_code, 404)
+                self.assertEqual(self.send(f"/api/plans/files/{img_file['id']}", {}, method='delete').status_code, 404)
+                hijack = self.send('/api/plans', {'title': '越权绑定', 'attachmentIds': [img_file['id']]})
+                self.assertEqual(hijack.status_code, 400)
+
+                # 6. 切回账号 A：移除一个附件时同步清理磁盘；删除计划时清理剩余磁盘文件
+                self.client.force_login(self.a)
+                svg_disk = attachment_path(PlanAttachment.objects.get(pk=svg_file['id']).storage_key)
+                img_disk = attachment_path(PlanAttachment.objects.get(pk=img_file['id']).storage_key)
+                self.assertTrue(svg_disk.is_file())
+                self.assertTrue(img_disk.is_file())
+
+                patched = self.send(f"/api/plans/{plan['id']}", {
+                    'attachmentIds': [img_file['id'], doc_file['id']],
+                }, method='patch')
+                self.assertEqual(patched.status_code, 200)
+                self.assertEqual(len(patched.json()['plan']['attachments']), 2)
+                self.assertFalse(svg_disk.exists())
+
+                deleted = self.send(f"/api/plans/{plan['id']}", {}, method='delete')
+                self.assertEqual(deleted.status_code, 200)
+                self.assertFalse(img_disk.exists())
+                self.assertEqual(PlanAttachment.objects.filter(owner=self.a).count(), 0)

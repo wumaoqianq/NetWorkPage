@@ -31,6 +31,7 @@ export function DevicesSettings({ notify, presence }) {
   const edgeStoreUrl = release?.stores?.edge || '';
   const chromeStoreUrl = release?.stores?.chrome || '';
   const hasStore = Boolean(edgeStoreUrl || chromeStoreUrl);
+  const canDirectStore = Boolean((isEdge && edgeStoreUrl) || chromeStoreUrl);
   const isInstalled = presence?.status === 'installed';
   const needsUpdate = isInstalled && release?.version && compareVersions(presence.version, release.version) < 0;
 
@@ -154,21 +155,25 @@ export function DevicesSettings({ notify, presence }) {
       {hasStore && (
         <div className="extension-store-row">
           <div className="extension-store-copy">
-            <strong><Storefront size={16} /> 官方扩展商店一键安装（推荐 · 后续自动静默更新）</strong>
-            <small>直接从浏览器官方商店安装，无需开启开发者模式，发版后自动更新。</small>
+            <strong><Storefront size={16} /> {canDirectStore ? '官方扩展商店一键安装（推荐 · 后续自动静默更新）' : '官方商店渠道说明'}</strong>
+            <small>
+              {canDirectStore
+                ? '直接从浏览器官方商店安装，无需开启开发者模式，发版后自动更新。'
+                : 'Microsoft Edge 商店网页会拦截非 Edge 内核浏览器（如 Chrome / ego lite 会显示「与你的浏览器不兼容」）。当前浏览器请先使用下方「一键安装/更新助手」，或在 Chrome 商店上架后一键直装。'}
+            </small>
           </div>
           <div className="settings-actions">
-            {edgeStoreUrl && <a className="primary-button small-btn" href={edgeStoreUrl} target="_blank" rel="noreferrer">Edge 商店安装 <ArrowSquareOut size={14} /></a>}
-            {chromeStoreUrl && <a className={edgeStoreUrl ? 'secondary-button small-btn' : 'primary-button small-btn'} href={chromeStoreUrl} target="_blank" rel="noreferrer">Chrome 商店安装 <ArrowSquareOut size={14} /></a>}
+            {chromeStoreUrl && <a className={!isEdge || !edgeStoreUrl ? 'primary-button small-btn' : 'secondary-button small-btn'} href={chromeStoreUrl} target="_blank" rel="noreferrer">Chrome 商店安装 <ArrowSquareOut size={14} /></a>}
+            {edgeStoreUrl && <a className={isEdge ? 'primary-button small-btn' : 'secondary-button small-btn'} href={edgeStoreUrl} target="_blank" rel="noreferrer">Edge 商店安装 <ArrowSquareOut size={14} /></a>}
           </div>
         </div>
       )}
 
       <div className="extension-install-actions">
-        <button type="button" className={!hasStore && !isMac ? 'primary-button' : 'secondary-button'} onClick={() => downloadInstaller(winInstallerUrl, 'Windows 一键安装/更新助手')}>
+        <button type="button" className={!canDirectStore && !isMac ? 'primary-button' : 'secondary-button'} onClick={() => downloadInstaller(winInstallerUrl, 'Windows 一键安装/更新助手')}>
           <TerminalWindow size={17} />Windows 一键安装/更新助手 (.cmd)
         </button>
-        <button type="button" className={!hasStore && isMac ? 'primary-button' : 'secondary-button'} onClick={() => downloadInstaller(macInstallerUrl, 'macOS / Linux 一键安装助手')}>
+        <button type="button" className={!canDirectStore && isMac ? 'primary-button' : 'secondary-button'} onClick={() => downloadInstaller(macInstallerUrl, 'macOS / Linux 一键安装助手')}>
           <TerminalWindow size={17} />macOS / Linux 助手 (.command)
         </button>
         <button type="button" className="secondary-button" disabled={downloading} onClick={downloadExtension}>

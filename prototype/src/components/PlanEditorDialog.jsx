@@ -1,9 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarBlank, Check, CheckSquare, Globe, MagnifyingGlass, Plus, PushPin, Repeat, Tag, Trash, X,
+  CalendarBlank, Check, CheckSquare, DownloadSimple, Globe, MagnifyingGlass, Paperclip, Plus, PushPin, Repeat, Tag, Trash, UploadSimple, X,
 } from '@phosphor-icons/react';
 import { Dialog } from './Dialog.jsx';
 import { SiteIcon } from './SiteIcon.jsx';
+import { AttachmentFileIcon, PlanImageLightbox } from './PlanAttachments.jsx';
+import {
+  PLAN_FILE_MAX_BYTES,
+  PLAN_MAX_ATTACHMENTS,
+  deletePlanDraftFile,
+  formatFileSize,
+  isImageAttachment,
+  uploadPlanFile,
+} from '../plan-files.js';
 import {
   PLAN_PRIORITIES,
   PLAN_RECURRENCES,
@@ -13,7 +22,7 @@ import {
   toDatetimeLocalValue,
 } from '../plans-model.js';
 
-export function PlanEditorDialog({ plan = null, sites = [], allTags = [], onClose, onSave, onDelete }) {
+export function PlanEditorDialog({ plan = null, sites = [], allTags = [], demo = false, onClose, onSave, onDelete }) {
   const isEdit = Boolean(plan?.id);
   const [title, setTitle] = useState(plan?.title || '');
   const [description, setDescription] = useState(plan?.description || '');
@@ -30,9 +39,28 @@ export function PlanEditorDialog({ plan = null, sites = [], allTags = [], onClos
   const [subtaskInput, setSubtaskInput] = useState('');
   const [siteIds, setSiteIds] = useState(() => Array.isArray(plan?.siteIds) ? [...plan.siteIds] : []);
   const [siteQuery, setSiteQuery] = useState('');
+  const [attachments, setAttachments] = useState(() =>
+    Array.isArray(plan?.attachments) ? plan.attachments.map(item => ({ ...item })) : [],
+  );
+  const [uploads, setUploads] = useState([]);
+  const [dragOver, setDragOver] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const fileInputRef = useRef(null);
+  const draftIdsRef = useRef(new Set());
+  const savedRef = useRef(false);
+  const controllersRef = useRef(new Map());
+
+  useEffect(() => () => {
+    for (const ctrl of controllersRef.current.values()) ctrl.abort();
+    controllersRef.current.clear();
+    if (!savedRef.current && draftIdsRef.current.size > 0) {
+      for (const id of draftIdsRef.current) void deletePlanDraftFile(id, { demo });
+    }
+  }, [demo]);
 
   const activeSites = useMemo(
     () => sites.filter(s => !s.deleted),
@@ -84,8 +112,87 @@ export function PlanEditorDialog({ plan = null, sites = [], allTags = [], onClos
     });
   }
 
+  async function handleFiles(fileList) {
+    const incoming = Array.from(fileList || []).filter(Boolean);
+    if (!incoming.length) return;
+    setError('');
+    const remainingSlots = PLAN_MAX_ATTACHMENTS - (attachments.length + uploads.length);
+    if (remainingSlots <= 0) {
+      setError(`单条计划最多添加 ${PLAN_MAX_ATTACHMENTS} 个附件`);
+      return;
+    }
+    const batch = incoming.slice(0, remainingSlots);
+    if (incoming.length > remainingSlots) {
+      setError(`单条计划最多添加 ${PLAN_MAX_ATTACHMENTS} 个附件，已仅选取前 ${remainingSlots} 个`);
+    }
+
+    for (const file of batch) {
+      if (file.size <= 0) {
+        setError(`「${file.name}」为空文件，无法上传`);
+        continue;
+      }
+      if (file.size > PLAN_FILE_MAX_BYTES) {
+        setError(`「${file.name}」超过 10 MB 限制（当前 ${formatFileSize(file.size)}）`);
+        continue;
+      }
+      const tempId = `up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const controller = new AbortController();
+      controllersRef.current.set(tempId, controller);
+      setUploads(prev => [...prev, { tempId, name: file.name || '粘贴图片.png', size: file.size, progress: 5 }]);
+      try {
+        const uploaded = await uploadPlanFile(file, {
+          demo,
+          signal: controller.signal,
+          onProgress: pct => setUploads(prev => prev.map(u => (u.tempId === tempId ? { ...u, progress: pct } : u))),
+        });
+        draftIdsRef.current.add(uploaded.id);
+        setAttachments(prev => [...prev, uploaded]);
+      } catch (failure) {
+        if (failure.code !== 'aborted') {
+          setError(failure.message || `上传「${file.name}」失败`);
+        }
+      } finally {
+        controllersRef.current.delete(tempId);
+        setUploads(prev => prev.filter(u => u.tempId !== tempId));
+      }
+    }
+  }
+
+  function cancelUpload(tempId) {
+    const ctrl = controllersRef.current.get(tempId);
+    if (ctrl) ctrl.abort();
+  }
+
+  function removeAttachment(att) {
+    setAttachments(prev => prev.filter(item => item.id !== att.id));
+    if (draftIdsRef.current.has(att.id)) {
+      draftIdsRef.current.delete(att.id);
+      void deletePlanDraftFile(att.id, { demo });
+    }
+  }
+
+  function handlePaste(event) {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    const files = [];
+    for (const item of items) {
+      if (item.kind === 'file') {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length > 0) {
+      event.preventDefault();
+      void handleFiles(files);
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
+    if (uploads.length > 0) {
+      setError('附件正在上传中，请稍候片刻再保存');
+      return;
+    }
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setError('请填写计划标题');
@@ -106,8 +213,11 @@ export function PlanEditorDialog({ plan = null, sites = [], allTags = [], onClos
         tags,
         subtasks,
         siteIds,
+        attachmentIds: attachments.map(a => a.id),
       };
+      if (demo) payload.attachments = attachments;
       await onSave(payload);
+      savedRef.current = true;
       onClose();
     } catch (failure) {
       setError(failure.message || '保存失败，请检查输入');
@@ -236,10 +346,106 @@ export function PlanEditorDialog({ plan = null, sites = [], allTags = [], onClos
               id="plan-desc-input"
               rows={3}
               maxLength={4000}
-              placeholder="补充背景、注意事项或验收标准…"
+              placeholder="补充背景、注意事项或验收标准…（可直接 Ctrl+V 粘贴截图）"
               value={description}
               onChange={e => setDescription(e.target.value)}
+              onPaste={handlePaste}
             />
+          </div>
+
+          <div className="plan-field">
+            <label>
+              <Paperclip size={14} /> 图片、文档与小文件 ({attachments.length}/{PLAN_MAX_ATTACHMENTS} · 单文件 ≤ 10MB)
+            </label>
+            <div
+              className={`plan-upload-zone ${dragOver ? 'is-dragover' : ''}`}
+              onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={e => {
+                e.preventDefault();
+                setDragOver(false);
+                void handleFiles(e.dataTransfer?.files);
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                hidden
+                onChange={e => {
+                  void handleFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+              <UploadSimple size={18} />
+              <div className="plan-upload-copy">
+                <strong>点击选择或拖拽文件到此处</strong>
+                <span>支持 PNG/JPG/WebP/GIF 图片、PDF/Word/Excel/Markdown 文档与各类小文件（单文件上限 10MB，支持 Ctrl+V 粘贴截图）</span>
+              </div>
+            </div>
+
+            {(uploads.length > 0 || attachments.length > 0) && (
+              <div className="plan-editor-att-list">
+                {uploads.map(item => (
+                  <div key={item.tempId} className="plan-editor-att-row is-uploading">
+                    <div className="plan-editor-att-main">
+                      <span className="plan-editor-att-name">{item.name}</span>
+                      <span className="plan-editor-att-meta">正在上传 {item.progress}% · {formatFileSize(item.size)}</span>
+                      <span className="plan-upload-bar"><i style={{ width: `${item.progress}%` }} /></span>
+                    </div>
+                    <button type="button" className="icon-button" aria-label="取消上传" onClick={() => cancelUpload(item.tempId)}>
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))}
+
+                {attachments.map(att => (
+                  <div key={att.id} className="plan-editor-att-row">
+                    {isImageAttachment(att) ? (
+                      <button
+                        type="button"
+                        className="plan-editor-att-thumb"
+                        title="点击查看大图"
+                        onClick={() => setPreviewImage(att)}
+                      >
+                        <img src={att.previewUrl} alt={att.name} />
+                      </button>
+                    ) : (
+                      <span className="plan-editor-att-icon">
+                        <AttachmentFileIcon att={att} size={18} />
+                      </span>
+                    )}
+                    <div className="plan-editor-att-main">
+                      <span className="plan-editor-att-name" title={att.name}>{att.name}</span>
+                      <span className="plan-editor-att-meta">
+                        {formatFileSize(att.size)}
+                        {att.width ? ` · ${att.width}×${att.height}` : ''}
+                      </span>
+                    </div>
+                    <div className="plan-editor-att-actions">
+                      {att.downloadUrl && (
+                        <a className="icon-button" href={att.downloadUrl} download={att.name} title="下载附件">
+                          <DownloadSimple size={14} />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="icon-button is-danger-hover"
+                        aria-label={`移除附件 ${att.name}`}
+                        title="移除附件"
+                        onClick={() => removeAttachment(att)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="plan-field">
@@ -401,12 +607,13 @@ export function PlanEditorDialog({ plan = null, sites = [], allTags = [], onClos
           )}
           <div className="plan-editor-submit-group">
             <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>取消</button>
-            <button type="submit" className="primary-button" disabled={busy}>
-              {busy ? '保存中…' : isEdit ? '保存修改' : '创建计划'}
+            <button type="submit" className="primary-button" disabled={busy || uploads.length > 0}>
+              {uploads.length > 0 ? '等待附件上传…' : busy ? '保存中…' : isEdit ? '保存修改' : '创建计划'}
             </button>
           </div>
         </footer>
       </form>
+      <PlanImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
     </Dialog>
   );
 }

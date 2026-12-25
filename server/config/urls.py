@@ -1,5 +1,5 @@
 from django.urls import path, re_path, include
-from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social, mail_files, avatars, plans
+from workspace import identity, library, organization, extension, transfer, extension_v2, extension_v3, preview, extension_info, icons, updates, social, mail_files, avatars, plans, plan_files
 from workspace.frontend import frontend
 from workspace.downloads import extension_zip, installer_windows, installer_macos
 from workspace.native_bookmarks import import_batch
@@ -66,6 +66,11 @@ urlpatterns = [
     path('api/categories/<str:pk>', organization.categories),
     path('api/plans', plans.plans_collection),
     path('api/plans/snooze-overdue', plans.plans_snooze_overdue),
+    path('api/plans/files/init', plan_files.file_init),
+    path('api/plans/files/<str:pk>/chunk', plan_files.file_chunk),
+    path('api/plans/files/<str:pk>/complete', plan_files.file_complete),
+    path('api/plans/files/<str:pk>/content', plan_files.file_content),
+    path('api/plans/files/<str:pk>', plan_files.file_delete),
     path('api/plans/<str:pk>', plans.plan_detail),
     path('api/plans/<str:pk>/toggle', plans.plan_toggle),
     path('api/plans/<str:pk>/snooze', plans.plan_snooze),
